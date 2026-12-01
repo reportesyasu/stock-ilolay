@@ -338,7 +338,7 @@ dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;font-family:var(--f-mono)}
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb153';
+window.__VERSION = 'sb154';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -361,7 +361,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb153</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb154</small></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
     <nav class="tabs" id="tabs" aria-label="Secciones"></nav>
@@ -4186,7 +4186,7 @@ function vPdfCfg() {
     <div class="row" style="gap:18px;align-items:start;flex-wrap:wrap">${fuente('difFuente')}${num('difLetra', 'Letra (pt)', 6, 18)}${num('difTitulo', 'Letra del título (pt)', 9, 28)}${num('difAlto', 'Alto de renglón', 1.3, 4, 'Veces la letra. Más alto deja lugar para anotar.', 0.1)}
       <div class="stack" style="gap:4px"><span class="lbl">Hoja</span><label class="row small" style="gap:6px"><input type="radio" name="pdfDifOri" data-act="pdfSet" data-k="difApaisado" value="1" ${c.difApaisado !== false ? 'checked' : ''}> Apaisada</label><label class="row small" style="gap:6px"><input type="radio" name="pdfDifOri" data-act="pdfSet" data-k="difApaisado" value="0" ${c.difApaisado === false ? 'checked' : ''}> Vertical</label></div></div>
     <div class="row"><button class="btn" data-act="pdfDif">Probar PDF de diferencias</button><span class="small muted">Necesita los archivos del día y alguna diferencia.</span></div></div></details>
-    <details class="pdfgrp g3" data-sec="pdfg3" ${OP_AB.has('pdfg3') ? 'open' : ''}><summary class="pdfgrp-h"><span class="pdfgrp-n">3</span><div><div class="pdfgrp-t">PDF por chofer y proveedor</div><div class="small muted">Desde Administración → Diferencias: grilla por chofer con código, descripción, boca y unidades. Siempre en hoja vertical.</div></div></summary><div class="pdfgrp-b">
+    <details class="pdfgrp g3" data-sec="pdfg3" ${OP_AB.has('pdfg3') ? 'open' : ''}><summary class="pdfgrp-h"><span class="pdfgrp-n">3</span><div><div class="pdfgrp-t">PDF por chofer y proveedor</div><div class="small muted">Desde Administración → Diferencias: arriba, los códigos con su diferencia en unidades; después, una grilla por chofer con código, descripción, boca y unidades. Siempre en hoja vertical.</div></div></summary><div class="pdfgrp-b">
     
     <div class="row" style="gap:18px;align-items:start;flex-wrap:wrap">${fuente('chFuente')}${num('chLetra', 'Letra (pt)', 6, 16)}${num('chTitulo', 'Letra del título (pt)', 9, 26)}${num('chAlto', 'Alto de renglón', 1.1, 3, 'Veces la letra.', 0.1)}</div>
     <div class="row"><button class="btn" data-act="pdfDifMov">Probar PDF por chofer</button><span class="small muted">Necesita también los archivos de movimientos.</span></div></div></details>
@@ -4876,6 +4876,24 @@ function armarPdfDifMovs(c, difs, M, t) {
   // Choferes en orden alfabético; Despacho depósito al final
   const choferes = [...porCh.keys()].sort((a, b) => (/despacho/i.test(a) ? 1 : 0) - (/despacho/i.test(b) ? 1 : 0) || cmp(a, b));
   pagina();
+  // Arriba de todo: qué códigos tienen diferencia y de cuántas unidades (faltante y sobrante con sus colores)
+  {
+    const L = [...difs].sort(cmpArt), an = Math.min(ancho, 440), wC = 52, wU = 100, hs = fs - 1.5;
+    const cabDif = () => {
+      P.rect(Mg, y, an, lh + 2, cfg.cHead); const hy = y + lh - 1;
+      P.text(Mg + pad, hy, 'COD', hs, true, 'l', '#333333'); P.text(Mg + wC + pad, hy, 'DESCRIPCIÓN', hs, true, 'l', '#333333'); P.text(Mg + an - pad, hy, 'DIFERENCIA (U)', hs, true, 'r', '#333333'); y += lh + 2;
+    };
+    y += 4; P.text(Mg, y + fs + 2, 'Artículos con diferencia (' + L.length + ')', fs + 2, true, 'l', cfg.cTit); y += lh + 8;
+    cabDif();
+    for (const l of L) {
+      if (lugar(lh + 2)) cabDif();
+      P.text(Mg + pad, y + lh - 2, l.c, fs, true);
+      P.text(Mg + wC + pad, y + lh - 2, cortar(S.maestro[l.c]?.dc || l.d || '', an - wC - wU - 2 * pad, fs, false), fs);
+      P.text(Mg + an - pad, y + lh - 2, fmtS(l.dif), fs, true, 'r', l.dif < 0 ? cfg.cNeg : cfg.cPos);
+      y += lh + 2; if (cfg.sep !== false) P.line(Mg, y, Mg + an, y, cS, gS);
+    }
+    y += 14;
+  }
   if (!choferes.length) P.text(Mg, y + fs, 'Los artículos con diferencia no tienen movimientos en los archivos cargados.', fs, false, 'l', '#666666');
   for (const ch of choferes) {
     const A = porCh.get(ch), bocas = [...A.values()].sort((a, b) => (b.tot ? 1 : 0) - (a.tot ? 1 : 0) || cmp(a.boca, b.boca) || a.o.localeCompare(b.o));
@@ -4900,17 +4918,6 @@ function armarPdfDifMovs(c, difs, M, t) {
       });
     }
     y += 12;
-  }
-  // Resumen por chofer al final (solo artículos con diferencia)
-  const res = choferes.map(ch => { const A = porCh.get(ch), o = { Y: 0, N: 0, I: 0, V: 0 }, arts = new Set(); for (const B of A.values()) for (const [code, r] of B.arts) { o[B.o] = (o[B.o] || 0) + (B.o === 'Y' ? r.f : r.q); if (B.o === 'Y') o.N += r.n; arts.add(code); } return [ch, arts.size, o]; });
-  if (res.length) {
-    lugar(lh * (res.length + 4));
-    y += 4; P.text(Mg, y + fs + 2, 'Resumen por chofer (solo artículos con diferencia)', fs + 2, true, 'l', cfg.cTit); y += lh + 8;
-    const cols = [['CHOFER', 0.28, 'l'], ['ARTÍCULOS', 0.11, 'r'], ['YASU. FAC', 0.13, 'r'], ['YASU. NC', 0.12, 'r'], ['ILOLAY', 0.12, 'r'], ['VENTANA', 0.11, 'r'], ['TOTAL U', 0.13, 'r']];
-    const an = Math.min(ancho, 520); let xx = Mg; const xs = cols.map(([, w]) => { const v = xx; xx += w * an; return v; });
-    const fila = (vals, b, fondo) => { if (fondo) P.rect(Mg, y, an, lh + 2, fondo); vals.forEach((v, i) => { const w = cols[i][1] * an; if (cols[i][2] === 'r') P.text(xs[i] + w - pad, y + lh - 2, String(v), fs - 0.5, b, 'r'); else P.text(xs[i] + pad, y + lh - 2, cortar(v, w - 2 * pad, fs - 0.5, b), fs - 0.5, b); }); y += lh + 2; if (cfg.sep !== false) P.line(Mg, y, Mg + an, y, cS, gS); };
-    fila(cols.map(x => x[0]), true, cfg.cHead);
-    for (const [ch, n, o] of res) { if (lugar(lh + 2)) fila(cols.map(x => x[0]), true, cfg.cHead); fila([ch, fmt(n), o.Y ? fmt(o.Y) : '', o.N ? '+' + fmt(o.N) : '', o.I ? fmt(o.I) : '', o.V ? fmt(o.V) : '', fmt(o.Y - o.N + o.I + o.V)], false); }
   }
   return P.blob();
 }
