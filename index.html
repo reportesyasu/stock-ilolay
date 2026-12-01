@@ -338,7 +338,7 @@ dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;font-family:var(--f-mono)}
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb152';
+window.__VERSION = 'sb153';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -361,7 +361,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb152</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb153</small></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
     <nav class="tabs" id="tabs" aria-label="Secciones"></nav>
@@ -2083,7 +2083,8 @@ function vConfirmCierre(r) {
     <span class="small">${r.contados} de ${r.total} artículos contados. ${r.dif} con diferencia${r.sinMot ? `, <b>${r.sinMot} sin motivo</b>` : ''}. Valorizado: ${money(r.imp)}.</span>
     ${(() => { const P = celularesPendientes(); return P.length ? `<span class="small" style="color:var(--bad)"><b>Celulares de depósito</b> · ${P.join(' · ')}<br>Si estuvieron sin señal pueden tener conteos sin enviar: confirmá con depósito antes de cerrar (lo que llegue después del cierre no se toma).</span>` : ''; })()}
     ${(() => { const A = (movimientosLocal() || S.movsRemoto || S.movsMeta)?.archivos || {}, it = (k, n) => A[k] ? n + ' ✓' : `<span style="color:var(--bad)">${n}: falta</span>`; return `<span class="small"><b>Ventas para Pedido a Ilolay:</b> ${it('fya', 'Fact. Yasukawa')} · ${it('fil', 'Fact. Ilolay')} · ${it('vent', 'Ventanas')}${!A.fya || !A.fil ? ' <span class="muted">(lo que falte queda como día sin datos)</span>' : ''}</span>`; })()}
-    <span class="small muted">Se guarda el cierre con stock del sistema, contado y diferencias de cada artículo (los verificados conservan el sistema del momento en que se verificaron). Los ajustes "del día" (ingresos y ventas de quesos) se borran.</span>
+    ${(() => { const Q = quesosPosConteo(); return Q.length ? `<span class="small" style="color:var(--warn)"><b>Quesos con movimientos cargados después del conteo</b> (se suman al cierre para que mañana no falten): ${Q.map(l => `<b class="mono">${esc(l.c)}</b> contó ${fmt(l.cont)} ${fmtS(posConteo(l))} = <b>${fmt(Math.round((l.cont + posConteo(l)) * 100) / 100)}</b>`).join(' · ')}. Si el conteo ya incluía ese movimiento, recontalo antes de cerrar.</span>` : ''; })()}
+    <span class="small muted">Se guarda el cierre con stock del sistema, contado y diferencias de cada artículo (los verificados conservan el sistema del momento en que se verificaron; en los quesos, lo que se cargue después del conteo se suma al cierre). Los ajustes "del día" (ingresos y ventas de quesos) se borran.</span>
     <div class="row"><button class="btn pri" data-act="cerrarOk">Confirmar cierre</button><button class="btn" data-act="cancel">Cancelar</button></div></div>`;
 }
 function tablaHoy(lines, sis, cerrado) {
@@ -2234,7 +2235,7 @@ function renderSheetInner() {
   const k = S.conteos[c];
   const calc = S.cierre ? `Guardado en el cierre: sistema ${fmt(l.sis)} u · contado ${l.contado ? fmt(l.cont) + ' u' : 'no contado'}`
     : !tieneSistema() && !l.q ? 'Faltan los archivos del día para calcular el sistema.'
-    : l.ok ? `Verificado a las ${hora(l.okTs)}: contado ${fmt(l.cont)} u = sistema ${fmt(l.sis)} u en ese momento.${l.cambio ? `<br>Con los archivos actuales el sistema sería ${fmt(l.sisVivo)} u (${fmtS(l.cambio)}); no se reabre salvo que se recuente.` : ''}`
+    : l.ok ? `Verificado a las ${hora(l.okTs)}: contado ${fmt(l.cont)} u = sistema ${fmt(l.sis)} u en ese momento.${l.cambio ? `<br>Con los archivos actuales el sistema sería ${fmt(l.sisVivo)} u (${fmtS(l.cambio)}); ${posConteo(l) ? `al cerrar se guarda <b>${fmt(Math.round((l.cont + posConteo(l)) * 100) / 100)}</b> (lo contado ${fmtS(posConteo(l))} cargado después del conteo). Si el conteo ya lo incluía, recontalo.` : 'no se reabre salvo que se recuente.'}` : ''}`
     : fuentes().origen === 'remoto' && !l.q ? `SAP ${fmt(l.sap)} + Yasukawa ${fmt(l.yasu)} + ajustes ${fmt(l.aj)}${l.np ? ` − notas de pedido ${fmt(l.np)}` : ''} = <b>${fmt(l.sis)} u</b> = ${fmt(l.sisCj)} cj + ${fmt(l.sisUn)} u (x${l.uxc})${l.contado ? `<br>Contado ${fmt(l.contCj)} cj + ${fmt(l.contUn)} u = ${fmt(l.cont)} u → diferencia <b>${fmtS(l.dif)} u</b>` : ''}<br><span class="muted">Cruce cargado en otra PC a las ${hora(S.remoto.ts)}.</span>`
     : (l.q ? (l.metodo === 'manual'
         ? `Contado al cierre del ${dm(S.anteriorFecha)}: ${fmt(l.prevCont)} hormas<br>+ variación Yasukawa: ${fmt(l.yasu)} − ${fmt(l.prevYa)} = ${fmtS(l.varYa)}<br>+ facturación Ilolay cargada a mano (ajustes del día): ver abajo<br>= ${fmt(l.base)}`
@@ -4938,10 +4939,18 @@ function ajustesDiaDe(c, cfg) {
   if (Array.isArray(c.ajustesDia)) return { lista: c.ajustesDia.filter(f), aprox: false };
   return { lista: lin.flatMap(l => (l.ajd || []).filter(a => a.f === c.fecha).map(a => ({ c: l.c, d: l.d, ux: l.u, u: a.u, t: a.t, m: a.m, est: 'pend', v: l.dif ? Math.round(a.u * (l.imp / l.dif) * 100) / 100 : null }))).filter(f).sort((a, b) => a.c.localeCompare(b.c)), aprox: true };
 }
+// Quesos (modo híbrido) verificados a los que después del conteo se les cargó un ingreso o una salida: ese movimiento
+// tiene que entrar igual en el cierre, porque el día siguiente arranca de lo contado y si no se pierde.
+const posConteo = l => l.q && l.metodo === 'hibrido' && l.ok && l.cambio ? Math.round(l.cambio * 100) / 100 : 0;
+const quesosPosConteo = () => LINES.filter(l => posConteo(l));
 async function cerrarDia() {
   { const f = sinContar(); if (f.length) { toast(`No se puede cerrar: hay ${f.length} ${pl(f.length, 'artículo')} sin contar.`); S.ui.confirm = 'cerrar'; render(); return; } }
   const r = resumen(LINES);
-  const lineas = LINES.map(l => ({ c: l.c, d: l.d, s: l.s, u: l.uxc, q: l.q ? 1 : 0, sap: l.sap, ya: l.yasu, sk: l.sapRaw, pe: l.peso, aj: l.aj, sis: l.sis, cont: l.contado ? l.cont : null, dif: l.contado ? l.dif : 0, m: l.contado && l.dif ? l.motivo : '', obs: l.obs || '', nota: l.nota || '', imp: l.importe || 0, por: l.por || null, ...ajDetalle(l.c) }));
+  const lineas = LINES.map(l => {
+    const pos = posConteo(l), r2 = x => Math.round(x * 100) / 100;
+    const obs = pos ? [l.obs, `Contó ${fmt(l.cont)}; ${fmtS(pos)} de movimientos cargados después del conteo`].filter(Boolean).join(' · ') : (l.obs || '');
+    return { c: l.c, d: l.d, s: l.s, u: l.uxc, q: l.q ? 1 : 0, sap: l.sap, ya: l.yasu, sk: l.sapRaw, pe: l.peso, aj: l.aj, sis: pos ? r2(l.sis + pos) : l.sis, cont: l.contado ? (pos ? r2(l.cont + pos) : l.cont) : null, dif: l.contado ? l.dif : 0, m: l.contado && l.dif ? l.motivo : '', obs, nota: l.nota || '', imp: l.importe || 0, por: l.por || null, ...ajDetalle(l.c) };
+  });
   const doc = { fecha: S.dia, origen: 'app', por: S.me.id, ts: Date.now(), lineas, archivos: { sap: S.files.sap?.name || '', yasu: S.files.yasu?.name || '', ventanas: S.files.vent?.name || '', facYasukawa: S.files.fya?.name || '', facIlolay: S.files.fil?.name || '', comprobantes: S.files.comp?.name || '' }, resumen: { articulos: lineas.length, contados: r.contados, conDif: r.dif, sobra: r.sobra, falta: r.falta, importe: Math.round(r.imp * 100) / 100 } };
   clearTimeout(okT); clearTimeout(autoRecT);
   doc.ajustesDia = await ajustesDelDia(S.dia);
