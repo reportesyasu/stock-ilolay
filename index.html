@@ -338,7 +338,7 @@ dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;font-family:var(--f-mono)}
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb158';
+window.__VERSION = 'sb159';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -361,7 +361,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb158</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb159</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -4974,8 +4974,12 @@ function yOculto(c) { for (const e of yOpc().excl) { const k = String(e.c || '')
 const yOcultos = () => yDifs().filter(l => yOculto(l.c)).length;
 // Qué se ve de la lista: con diferencia, sin contar, sin diferencia o todos (por defecto, con diferencia si ya hay alguna)
 const Y_VER = [['dif', 'Con diferencia'], ['sin', 'Sin contar'], ['ok', 'Sin diferencia'], ['todos', 'Todos']];
-function yVer(L) { const v = S.ui.yVer; if (v && (v === 'todos' || L.some(l => l.est === v))) return v; return L.some(l => l.est === 'dif') ? 'dif' : 'todos'; }
-const yVisibles = sel => { const P = yLista(sel), v = yVer(P); return P.filter(l => v === 'todos' || l.est === v); };
+// "Con diferencia" incluye también lo que no se contó, marcado como "sin contar" (sin inventarle cantidad): primero las diferencias reales, después lo sin contar
+const yConDif = l => l.est !== 'ok';
+const yEnVer = (l, v) => v === 'todos' || l.est === v || (v === 'dif' && l.est === 'sin');
+const yOrdDif = L => [...L].sort((a, b) => (a.est === 'sin' ? 1 : 0) - (b.est === 'sin' ? 1 : 0) || yCmp(a.c, b.c));
+function yVer(L) { const v = S.ui.yVer; if (v && L.some(l => yEnVer(l, v))) return v; return L.some(l => l.est === 'dif') ? 'dif' : 'todos'; }
+const yVisibles = sel => { const P = yLista(sel), v = yVer(P), R = P.filter(l => yEnVer(l, v)); return v === 'dif' ? yOrdDif(R) : R; };
 const yProvsDe = L => [...new Set(L.map(l => l.prov))].sort((a, b) => (a === 'Sin proveedor' ? 1 : 0) - (b === 'Sin proveedor' ? 1 : 0) || yCmp(a, b));
 /* Lectura PROVISORIA del texto pegado (hasta tener el formato real de la página):
    un artículo por renglón, empezando por el código; al final 1 número = diferencia, 2 = sistema y contado, 3 = sistema, contado y diferencia.
@@ -5033,8 +5037,8 @@ function vYasu(t) {
 function vYDif() {
   const fy = S.files.fya, nV = yVentas().filter(x => x.ms !== false).length, todos = yLista(''), provs = yProvsDe(todos);
   if (S.ui.yProv && !provs.includes(S.ui.yProv)) S.ui.yProv = '';
-  const sel = S.ui.yProv || '', LP = todos.filter(l => !sel || l.prov === sel), ver = yVer(LP), L = LP.filter(l => ver === 'todos' || l.est === ver), hayPend = L.some(l => l.pend && l.est !== 'sin'), hayCant = L.some(l => l.sis !== null && l.sis !== undefined);
-  const nDif = LP.filter(l => l.est === 'dif').length;
+  const sel = S.ui.yProv || '', LP = todos.filter(l => !sel || l.prov === sel), ver = yVer(LP), L = ver === 'dif' ? yOrdDif(LP.filter(l => yEnVer(l, ver))) : LP.filter(l => yEnVer(l, ver)), hayPend = L.some(l => l.pend && l.est !== 'sin'), hayCant = L.some(l => l.sis !== null && l.sis !== undefined);
+  const nDif = LP.filter(yConDif).length, nSinC = LP.filter(l => l.est === 'sin').length;
   const ask = S.ui.yPdf, nSinProv = todos.filter(l => l.prov === 'Sin proveedor').length;
   return `<div class="stack">
     <div><h2>Yasukawa · Diferencias</h2><div class="small muted">Consultas sobre el Control de Stock de Yasukawa: acá no se cuenta ni se cierra nada, se lee lo que se pega de la página.</div></div>
@@ -5057,11 +5061,12 @@ function vYDif() {
       <div class="chips" role="group" aria-label="Proveedor"><button class="chip" data-act="yProv" data-v="" aria-pressed="${!sel}">Todos<span class="c">${todos.length}</span></button>${provs.map(p => `<button class="chip" data-act="yProv" data-v="${esc(p)}" aria-pressed="${sel === p}">${esc(p)}<span class="c">${todos.filter(l => l.prov === p).length}</span></button>`).join('')}</div>
       <div class="row"><button class="btn pri" data-act="yPdfAsk">PDF de artículos</button><button class="btn" data-act="yPdfCh" title="Qué chofer llevó cada artículo con diferencia, totalizado por artículo">PDF por chofer</button></div>
     </div>
-    <div class="chips" role="group" aria-label="Qué ver">${Y_VER.map(([k, n]) => { const c = k === 'todos' ? LP.length : LP.filter(l => l.est === k).length; return c || k === 'todos' ? `<button class="chip" data-act="yVer" data-v="${k}" aria-pressed="${ver === k}">${n}<span class="c">${c}</span></button>` : ''; }).join('')}</div>
+    <div class="chips" role="group" aria-label="Qué ver">${Y_VER.map(([k, n]) => { const c = k === 'todos' ? LP.length : k === 'dif' ? nDif : LP.filter(l => l.est === k).length; return c || k === 'todos' ? `<button class="chip" data-act="yVer" data-v="${k}" aria-pressed="${ver === k}">${n}<span class="c">${c}</span></button>` : ''; }).join('')}</div>
+    ${ver === 'dif' && nSinC ? `<span class="small muted">Incluye <b>${nSinC}</b> sin contar: salen como diferencia, marcados "sin contar", después de los que tienen diferencia.</span>` : ''}
     ${ask ? `<div class="confirm">
       <b>PDF de artículos · ${esc(sel || 'todos los proveedores')}</b>
       <div class="row" style="gap:8px 18px"><label class="row" style="gap:6px"><input type="radio" name="yTipo" data-act="yPdfTipo" value="ciego" ${ask.tipo !== 'dif' ? 'checked' : ''}> <span><b>En ciego</b>: código, descripción y lugar para anotar el conteo · los <b>${L.length}</b> que están en pantalla (${esc(Y_VER.find(x => x[0] === ver)[1].toLowerCase())})</span></label>
-        <label class="row" style="gap:6px"><input type="radio" name="yTipo" data-act="yPdfTipo" value="dif" ${ask.tipo === 'dif' ? 'checked' : ''}> <span><b>Con diferencia</b>: sistema, contado y diferencia · los <b>${nDif}</b> que tienen diferencia</span></label></div>
+        <label class="row" style="gap:6px"><input type="radio" name="yTipo" data-act="yPdfTipo" value="dif" ${ask.tipo === 'dif' ? 'checked' : ''}> <span><b>Con diferencia</b>: sistema, contado y diferencia · los <b>${nDif}</b> con diferencia${nSinC ? ' (incluye ' + nSinC + ' sin contar)' : ''}</span></label></div>
       ${!sel && provs.length > 1 ? `<div class="row" style="gap:8px 18px"><label class="row" style="gap:6px"><input type="radio" name="ySep" data-act="yPdfSep" value="0" ${ask.sep ? '' : 'checked'}> <span>Todo junto</span></label>
         <label class="row" style="gap:6px"><input type="radio" name="ySep" data-act="yPdfSep" value="1" ${ask.sep ? 'checked' : ''}> <span>Separado por proveedor (cada uno en su hoja)</span></label></div>` : ''}
       <div class="row"><button class="btn pri" data-act="yPdfOk">Descargar PDF</button><button class="btn" data-act="yPdfNo">Cancelar</button></div></div>` : ''}
@@ -5139,7 +5144,7 @@ function yPdfArticulos(tipo, grupos) {
   const B = yPdfBase(), { cfg, P, fs, ft, lh, Mg, ancho, pad, gS, cS, t } = B, ciego = tipo !== 'dif', gris = '#666666', chico = Math.max(6, fs - 2);
   let y = 0;
   for (const [nombre, L] of grupos) {
-    const hayPend = !ciego && L.some(l => l.pend), hayCant = !ciego && L.some(l => l.sis !== null && l.sis !== undefined);
+    const hayPend = !ciego && L.some(l => l.pend && l.est !== 'sin'), hayCant = !ciego && L.some(l => l.sis !== null && l.sis !== undefined);
     const cols = ciego ? [['COD', 68, 'l'], ['DESCRIPCIÓN', 0, 'l'], ['CAJAS', 70, 'r'], ['UNIDADES', 70, 'r']]
       : [['COD', 68, 'l'], ['DESCRIPCIÓN', 0, 'l'], ...(hayCant ? [['SISTEMA', 58, 'r'], ['CONTADO', 58, 'r']] : []), ['DIFERENCIA', 62, 'r'], ...(hayPend ? [['FALTA EGR.', 60, 'r'], ['DIF. FINAL', 60, 'r']] : [])];
     cols[1][1] = ancho - cols.reduce((s, c) => s + c[1], 0);
@@ -5166,9 +5171,9 @@ function yPdfArticulos(tipo, grupos) {
         else if (k === 'DESCRIPCIÓN') P.text(xs[i] + pad, b, cortar(l.d || '', c[1] - 2 * pad, fs, false), fs);
         else if (k === 'SISTEMA') P.text(xr, b, yNumTxt(l.sis), fs, false, 'r');
         else if (k === 'CONTADO') P.text(xr, b, yNumTxt(l.cont), fs, false, 'r');
-        else if (k === 'DIFERENCIA') P.text(xr, b, fmtS(l.dif), fs, true, 'r', l.dif < 0 ? cfg.cNeg : cfg.cPos);
+        else if (k === 'DIFERENCIA') { if (l.est === 'sin') P.text(xr, b, 'sin contar', fs - 0.5, false, 'r', gris); else P.text(xr, b, fmtS(l.dif), fs, true, 'r', l.dif < 0 ? cfg.cNeg : cfg.cPos); }
         else if (k === 'FALTA EGR.') { if (l.pend) P.text(xr, b, fmtS(l.pend), fs, false, 'r'); }
-        else if (k === 'DIF. FINAL') P.text(xr, b, l.fin ? fmtS(l.fin) : '0', fs, true, 'r', l.fin < 0 ? cfg.cNeg : l.fin > 0 ? cfg.cPos : gris);
+        else if (k === 'DIF. FINAL') { if (l.est !== 'sin') P.text(xr, b, l.fin ? fmtS(l.fin) : '0', fs, true, 'r', l.fin < 0 ? cfg.cNeg : l.fin > 0 ? cfg.cPos : gris); }
       });
       y += hF;
       if (ciego) { P.line(Mg, y, Mg + ancho, y, cS, gS); for (const i of [2, 3]) P.line(xs[i], y - hF, xs[i], y, cS, gS); P.line(Mg + ancho, y - hF, Mg + ancho, y, cS, gS); P.line(Mg, y - hF, Mg, y, cS, gS); }
@@ -5192,7 +5197,7 @@ function yPdfArticulos(tipo, grupos) {
 // PDF por chofer: arriba los artículos con su diferencia; después, por chofer (o por reparto y chofer), el total de cada artículo
 function yPdfChofer(L, nombre) {
   const B = yPdfBase(), { cfg, P, fs, ft, lh, Mg, ancho, pad, gS, cS, t } = B, gris = '#666666', chico = Math.max(6, fs - 2), tol = tolMov(), porRep = yOpc().porReparto;
-  const D = new Map(L.map(l => [l.c, l])), hayPend = L.some(l => l.pend);
+  const D = new Map(L.map(l => [l.c, l])), hayPend = L.some(l => l.pend && l.est !== 'sin');
   let y = 0;
   const pagina = () => {
     P.nueva(); y = 24 + ft;
@@ -5210,7 +5215,8 @@ function yPdfChofer(L, nombre) {
       if (lugar(lh + 2)) cab();
       const b = y + lh - 2, col = v => v < 0 ? cfg.cNeg : v > 0 ? cfg.cPos : gris;
       P.text(Mg + pad, b, l.c, fs, true); P.text(Mg + wC + pad, b, cortar(l.d || '', an - wC - wN - 2 * pad, fs, false), fs);
-      if (hayPend) { P.text(Mg + an - 140 - pad, b, fmtS(l.dif), fs, false, 'r', col(l.dif)); if (l.pend) P.text(Mg + an - 70 - pad, b, fmtS(l.pend), fs, false, 'r'); P.text(Mg + an - pad, b, l.fin ? fmtS(l.fin) : '0', fs, true, 'r', col(l.fin)); }
+      if (l.est === 'sin') P.text(Mg + an - pad, b, 'sin contar (' + yNumTxt(l.sis) + ' en sistema)', fs - 0.5, false, 'r', gris);
+      else if (hayPend) { P.text(Mg + an - 140 - pad, b, fmtS(l.dif), fs, false, 'r', col(l.dif)); if (l.pend) P.text(Mg + an - 70 - pad, b, fmtS(l.pend), fs, false, 'r'); P.text(Mg + an - pad, b, l.fin ? fmtS(l.fin) : '0', fs, true, 'r', col(l.fin)); }
       else P.text(Mg + an - pad, b, fmtS(l.dif), fs, true, 'r', col(l.dif));
       y += lh + 2; if (cfg.sep !== false) P.line(Mg, y, Mg + an, y, cS, gS);
     }
@@ -5295,14 +5301,14 @@ document.addEventListener('click', async e => {
     case 'yPdfAsk': S.ui.yPdf = S.ui.yPdf ? null : { tipo: S.ui.yTipo || 'ciego', sep: false }; render(); break;
     case 'yPdfNo': S.ui.yPdf = null; render(); break;
     case 'yPdfOk': {
-      const ask = S.ui.yPdf || { tipo: 'ciego' }, sel = S.ui.yProv || '', L = ask.tipo === 'dif' ? yLista(sel).filter(l => l.est === 'dif') : yVisibles(sel); if (!L.length) { toast(ask.tipo === 'dif' ? 'No hay artículos con diferencia para imprimir.' : 'No hay artículos para imprimir.'); break; }
+      const ask = S.ui.yPdf || { tipo: 'ciego' }, sel = S.ui.yProv || '', L = ask.tipo === 'dif' ? yOrdDif(yLista(sel).filter(yConDif)) : yVisibles(sel); if (!L.length) { toast(ask.tipo === 'dif' ? 'No hay artículos con diferencia para imprimir.' : 'No hay artículos para imprimir.'); break; }
       const provs = yProvsDe(L), grupos = !sel && ask.sep && provs.length > 1 ? provs.map(p => [p, L.filter(l => l.prov === p)]) : [[sel || (provs.length === 1 ? provs[0] : 'Todos los proveedores'), L]];
       try { descargar(yNombreArch('Yasukawa ' + (ask.tipo === 'dif' ? 'con diferencia' : 'en ciego') + (sel ? ' ' + sel : '')), yPdfArticulos(ask.tipo, grupos)); S.ui.yTipo = ask.tipo; S.ui.yPdf = null; render(); toast('PDF descargado (' + L.length + ' artículo' + (L.length === 1 ? '' : 's') + ').'); }
       catch (er) { console.error(er); toast('No se pudo armar el PDF: ' + er.message); }
       break;
     }
     case 'yPdfCh': {
-      const sel = S.ui.yProv || '', L = yLista(sel).filter(l => l.est === 'dif'); if (!L.length) { toast('No hay artículos con diferencia' + (sel ? ' de ' + sel : '') + '.'); break; }
+      const sel = S.ui.yProv || '', L = yOrdDif(yLista(sel).filter(yConDif)); if (!L.length) { toast('No hay artículos con diferencia' + (sel ? ' de ' + sel : '') + '.'); break; }
       if (!S.files.fya) { toast('Falta cargar el archivo de Facturación Yasukawa del día.'); break; }
       try { descargar(yNombreArch('Yasukawa por chofer' + (sel ? ' ' + sel : '')), yPdfChofer(L, sel || 'Todos los proveedores')); toast('PDF por chofer descargado.'); }
       catch (er) { console.error(er); toast('No se pudo armar el PDF: ' + er.message); }
