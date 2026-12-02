@@ -338,7 +338,7 @@ dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;font-family:var(--f-mono)}
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb155';
+window.__VERSION = 'sb156';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -361,7 +361,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb155</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb156</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -514,7 +514,7 @@ const Core = (() => {
       // Facturación Yasukawa (ventas por vendedor / cliente / artículo, con chofer)
       if (hdr.includes('CHOFER') && hdr.includes('COD.FAB.') && ixp('UN.F') >= 0) return { kind: 'fya', h: i, col: {
         cod: ix('COD.FAB.'), desc: ix('DESCRIPCION'), q: ixp('UN.F'), cred: ixp('UN.CRED'), ch: ix('CHOFER'), comp: ix('COMPROBANTE'), cli: ix('CLIENTE'), nc: ix('NRO.CLIE'), dom: hdr.findIndex(h => /DOMICILIO|DIRECCION/.test(h)),
-        loc: ix('LOCALIDAD'), viaje: ix('VIAJE'), f: ix('FECHA'), hora: ix('HORA'), ms: ix('MOD.STOCK'), est: ix('ESTADO') } };
+        loc: ix('LOCALIDAD'), viaje: ix('VIAJE'), rep: ix('REPARTO'), f: ix('FECHA'), hora: ix('HORA'), ms: ix('MOD.STOCK'), est: ix('ESTADO') } };
       // Comprobantes cargados (relaciona la factura de Ilolay con viaje y chofer)
       if (hdr.includes('DESP_NRO') && hdr.includes('CHOFER')) return { kind: 'comp', h: i, col: {
         desp: ix('DESP_NRO'), n: ix('NUM_COMPROB'), n1: ix('NUM_COMPROB1'), ch: ix('CHOFER'), viaje: ix('VIAJE'), cli: ix('CLIENTE'), suc: ix('SUCURSAL'),
@@ -642,7 +642,7 @@ const Core = (() => {
       const cred = num(cel(r, c.cred));
       // Todas las ventas con el código completo (con prefijo), de cualquier proveedor: para las consultas de Yasukawa
       { const full = clean(cel(r, c.cod)).replace(/^'+/, '').replace(/\s+/g, '').toUpperCase();
-        if (full) todo.push({ c: full, d: clean(cel(r, c.desc)), ch: clean(cel(r, c.ch)) || 'Sin chofer', viaje: clean(cel(r, c.viaje)), q: num(cel(r, c.q)) - cred, cred, ms: U(cel(r, c.ms)) !== 'NO' }); }
+        if (full) todo.push({ c: full, d: clean(cel(r, c.desc)), ch: clean(cel(r, c.ch)) || 'Sin chofer', viaje: clean(cel(r, c.viaje)), rep: clean(cel(r, c.rep)), q: num(cel(r, c.q)) - cred, cred, ms: U(cel(r, c.ms)) !== 'NO' }); }
       const cod = codPre(cel(r, c.cod), prefijo); if (!cod) continue;
       filas.push({ o: 'Y', c: cod, comp: clean(cel(r, c.comp)), cli: clean(cel(r, c.cli)), nc: clean(cel(r, c.nc)), dom: c.dom >= 0 ? clean(cel(r, c.dom)).replace(/^'+/, '') : '', loc: clean(cel(r, c.loc)), ch: clean(cel(r, c.ch)) || 'Sin chofer',
         viaje: clean(cel(r, c.viaje)), f: fISO(cel(r, c.f)), h: clean(cel(r, c.hora)), q: num(cel(r, c.q)) - cred, cred, ms: U(cel(r, c.ms)) !== 'NO' });
@@ -1860,7 +1860,7 @@ function restoreFocus(k) {
 }
 function renderTop() {
   { const md = $('#modo'); if (md) { md.hidden = !S.admin; md.innerHTML = [['ilo', 'Ilolay'], ['yasu', 'Yasukawa']].map(([k, n]) => `<button data-act="yModo" data-v="${k}" aria-pressed="${(S.ui.modo || 'ilo') === k}">${n}</button>`).join(''); } }
-  const tabs = yEs() ? [['yDif', 'Diferencias'], ['yPend', 'Falta egresar' + (yOpc().pend.length ? ' (' + yOpc().pend.length + ')' : '')], ['yCfg', 'Proveedores']] : S.admin
+  const tabs = yEs() ? [['yDif', 'Diferencias'], ['yPend', 'Falta egresar' + (yOpc().pend.length ? ' (' + yOpc().pend.length + ')' : '')], ['yCfg', 'Configuración']] : S.admin
     ? [['hoy', 'Administración'], ['contar', 'Depósito'], ['ajustes', 'Ajustes'], ['notas', 'Notas de pedido'], ['quesos', 'Quesos'], ['pedido', 'Pedido a Ilolay'], ['correos', 'Correos'], ['maestro', 'Artículos'], ['historial', 'Historial'], ['opciones', 'Configuración']]
     : [['contar', 'Depósito'], ['pedido', 'Pedido a Ilolay']];
   $('#tabs').hidden = false;
@@ -4936,7 +4936,7 @@ const yEs = () => S.admin && S.ui.modo === 'yasu';
 const yCod = s => String(s ?? '').replace(/^'+/, '').replace(/\s+/g, '').toUpperCase();
 const yCmp = (a, b) => String(a).localeCompare(String(b), 'es', { numeric: true, sensitivity: 'base' });
 const yR2 = n => Math.round((Number(n) || 0) * 100) / 100;
-function yOpc() { const y = S.opciones.yasu || {}; return { provs: Array.isArray(y.provs) ? y.provs : [], pend: Array.isArray(y.pend) ? y.pend : [], porReparto: !!y.porReparto }; }
+function yOpc() { const y = S.opciones.yasu || {}; return { provs: Array.isArray(y.provs) ? y.provs : [], pend: Array.isArray(y.pend) ? y.pend : [], excl: Array.isArray(y.excl) ? y.excl : [], porReparto: !!y.porReparto }; }
 async function yGuardar(cambio, msg) {
   const data = { ...S.opciones, yasu: { ...yOpc(), ...cambio }, ts: Date.now() };
   const prev = S.opciones; S.opciones = data; S.opcPend = data; render();
@@ -4967,8 +4967,11 @@ const yPendDe = c => yR2(yOpc().pend.filter(p => p.c === c).reduce((s, p) => s +
 // Lista de diferencias con proveedor, lo que falta egresar y la diferencia final (lo que falta egresar compensa el faltante)
 function yLista(prov) {
   return yDifs().map(l => { const pend = yPendDe(l.c); return { ...l, d: l.d || yDesc(l.c), prov: yProvDe(l.c), pend, fin: yR2(l.dif + pend) }; })
-    .filter(l => !prov || l.prov === prov).sort((a, b) => yCmp(a.c, b.c));
+    .filter(l => (!prov || l.prov === prov) && !yOculto(l.c)).sort((a, b) => yCmp(a.c, b.c));
 }
+// Artículos que no tienen que salir (ficticios): por código exacto, o por comienzo del código si termina en *
+function yOculto(c) { for (const e of yOpc().excl) { const k = String(e.c || ''); if (k.endsWith('*') ? c.startsWith(k.slice(0, -1)) : c === k) return true; } return false; }
+const yOcultos = () => yDifs().filter(l => yOculto(l.c)).length;
 const yProvsDe = L => [...new Set(L.map(l => l.prov))].sort((a, b) => (a === 'Sin proveedor' ? 1 : 0) - (b === 'Sin proveedor' ? 1 : 0) || yCmp(a, b));
 /* Lectura PROVISORIA del texto pegado (hasta tener el formato real de la página):
    un artículo por renglón, empezando por el código; al final 1 número = diferencia, 2 = sistema y contado, 3 = sistema, contado y diferencia.
@@ -5038,8 +5041,9 @@ function vYDif() {
       <tbody>${L.map(l => `<tr><td class="mono"><b>${esc(l.c)}</b></td><td class="desc">${esc(l.d || '—')}</td><td class="small">${l.prov === 'Sin proveedor' ? '<span class="muted">Sin proveedor</span>' : esc(l.prov)}</td>
         ${hayCant ? `<td class="n">${yNumTxt(l.sis)}</td><td class="n">${yNumTxt(l.cont)}</td>` : ''}<td class="n dif"><b style="color:${l.dif < 0 ? 'var(--bad)' : 'var(--ok)'}">${fmtS(l.dif)}</b></td>
         ${hayPend ? `<td class="n">${l.pend ? fmtS(l.pend) : ''}</td><td class="n"><b style="color:${l.fin < 0 ? 'var(--bad)' : l.fin > 0 ? 'var(--ok)' : 'var(--muted)'}">${l.fin ? fmtS(l.fin) : '0'}</b></td>` : ''}
-        <td><button class="btn xs" data-act="yQuitar" data-c="${esc(l.c)}" title="Quitar de la lista">✕</button></td></tr>`).join('')}</tbody></table></div>
-    <span class="small muted">La lista queda en esta PC hasta mañana o hasta que la vacíes. "Falta egresar" suma lo cargado en esa pestaña: compensa el faltante hasta que le des egreso.</span>` : '<div class="panel empty">Todavía no hay artículos: pegá el texto arriba y tocá <b>Leer el texto</b>.</div>'}
+        <td style="white-space:nowrap"><button class="btn xs" data-act="yExclAdd" data-c="${esc(l.c)}" title="No mostrar nunca más este artículo (ficticio)">No mostrar</button> <button class="btn xs" data-act="yQuitar" data-c="${esc(l.c)}" title="Quitar de la lista de hoy">✕</button></td></tr>`).join('')}</tbody></table></div>
+    ${yOcultos() ? `<span class="small muted"><b>${yOcultos()}</b> artículo${yOcultos() === 1 ? '' : 's'} de lo pegado no se muestra${yOcultos() === 1 ? '' : 'n'} porque está${yOcultos() === 1 ? '' : 'n'} en "Artículos que no salen". <button class="btn xs" data-act="tab" data-v="yCfg">Ver la lista</button></span>` : ''}
+    <span class="small muted">La lista queda en esta PC hasta mañana o hasta que la vacíes. "Falta egresar" suma lo cargado en esa pestaña: compensa el faltante hasta que le des egreso.</span>` : `<div class="panel empty">${yOcultos() ? 'Todos los artículos pegados están en "Artículos que no salen".' : 'Todavía no hay artículos: pegá el texto arriba y tocá <b>Leer el texto</b>.'}</div>`}
   </div>`;
 }
 function vYPend() {
@@ -5064,7 +5068,7 @@ function vYPend() {
 function vYCfg() {
   const o = yOpc();
   return `<div class="stack" style="max-width:760px">
-    <div><h2>Yasukawa · Proveedores</h2><div class="small muted">Cada proveedor se reconoce por el prefijo con que empieza el código del artículo. Con eso se separa la lista de diferencias y los PDF.</div></div>
+    <div><h2>Yasukawa · Configuración</h2><div class="small muted">Cada proveedor se reconoce por el prefijo con que empieza el código del artículo. Con eso se separa la lista de diferencias y los PDF.</div></div>
     <form id="fYProv" class="panel row" style="gap:8px;align-items:end">
       <label class="stack" style="gap:2px;flex:1;min-width:180px"><span class="lbl">Proveedor</span><input type="text" id="yvN" data-yf="vn" value="${esc(yF('vn'))}" placeholder="Ilolay" required></label>
       <label class="stack" style="gap:2px"><span class="lbl">Prefijo del código</span><input type="text" id="yvP" data-yf="vp" class="mono" style="width:170px" value="${esc(yF('vp'))}" placeholder="21/" required></label>
@@ -5075,9 +5079,18 @@ function vYCfg() {
       <td><input type="text" id="yv-p-${i}" data-act="yProvEd" data-i="${i}" data-k="p" value="${esc(p.p)}" class="mono" style="width:170px"></td>
       <td><button class="btn xs" data-act="yProvDel" data-i="${i}" title="Quitar">✕</button></td></tr>`).join('')}</tbody></table></div>
     <span class="small muted">Si un proveedor tiene más de un prefijo, separalos con coma (por ejemplo <span class="mono">21/, 22/</span>). Los cambios se guardan al salir del campo. Lo que no coincide con ningún prefijo sale como "Sin proveedor".</span>` : '<div class="panel empty">Todavía no hay proveedores cargados.</div>'}
+    <div class="panel stack" style="gap:10px"><h3 style="margin:0">Artículos que no salen</h3>
+      <span class="small muted">Artículos ficticios o que no querés ver: no aparecen en la lista de diferencias ni en ningún PDF, aunque vengan en el texto pegado. Se cargan por código completo; si termina en <span class="mono">*</span> vale para todos los códigos que empiezan así.</span>
+      <form id="fYExcl" class="row" style="gap:8px;align-items:end">
+        <label class="stack" style="gap:2px"><span class="lbl">Código</span><input type="text" id="yxC" data-yf="xc" class="mono" style="width:150px" value="${esc(yF('xc'))}" placeholder="21/9999" required></label>
+        <label class="stack" style="gap:2px;flex:1;min-width:200px"><span class="lbl">Nota (opcional)</span><input type="text" id="yxN" data-yf="xn" value="${esc(yF('xn'))}" placeholder="Ej.: artículo ficticio"></label>
+        <button class="btn pri" type="submit">Agregar</button>
+      </form>
+      ${o.excl.length ? `<div class="tablebox"><table><thead><tr><th>Código</th><th>Descripción</th><th>Nota</th><th></th></tr></thead><tbody>${[...o.excl].sort((a, b) => yCmp(a.c, b.c)).map(x => `<tr><td class="mono"><b>${esc(x.c)}</b></td><td class="desc">${esc(x.d || yDesc(x.c) || '—')}</td><td>${esc(x.n || '')}</td><td><button class="btn xs" data-act="yExclDel" data-c="${esc(x.c)}" title="Volver a mostrarlo">✕</button></td></tr>`).join('')}</tbody></table></div>` : '<span class="small muted">No hay ninguno cargado.</span>'}
+    </div>
     <div class="panel stack" style="gap:8px"><h3 style="margin:0">PDF por chofer</h3>
-      <label class="row" style="gap:8px"><input type="radio" name="yRep" data-act="yReparto" value="0" ${o.porReparto ? '' : 'checked'}> <span><b>Unificado por chofer</b>: junta todos los repartos del chofer</span></label>
-      <label class="row" style="gap:8px"><input type="radio" name="yRep" data-act="yReparto" value="1" ${o.porReparto ? 'checked' : ''}> <span><b>Separado por reparto y chofer</b>: una grilla por cada reparto (columna VIAJE del archivo)</span></label>
+      <label class="row" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="radio" name="yRep" style="margin-top:4px" data-act="yReparto" value="0" ${o.porReparto ? '' : 'checked'}> <span><b>Unificado por viaje</b>: una grilla por chofer y viaje (columna VIAJE), con todos sus repartos juntos</span></label>
+      <label class="row" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="radio" name="yRep" style="margin-top:4px" data-act="yReparto" value="1" ${o.porReparto ? 'checked' : ''}> <span><b>Desglosado por viaje y reparto</b>: una grilla por cada reparto de cada viaje (columnas VIAJE y REPARTO)</span></label>
       <span class="small muted">Letra, títulos y colores: los mismos del "PDF por chofer y proveedor" de Ilolay (Configuración → PDF).</span></div>
   </div>`;
 }
@@ -5152,7 +5165,7 @@ function yPdfChofer(L, nombre) {
   const pagina = () => {
     P.nueva(); y = 24 + ft;
     P.text(Mg, y, cortar('Yasukawa · Diferencias por chofer · ' + diaSem(hoyISO()) + ' ' + dmy(hoyISO()), ancho, ft, true), ft, true, 'l', cfg.cTit); y += Math.round(ft * 0.95);
-    P.text(Mg, y, cortar(nombre + ' · ' + (porRep ? 'separado por reparto y chofer' : 'unificado por chofer') + ' · generado por ' + (S.me?.name || 'Administración') + ' el ' + t.toLocaleString('es-AR') + ' · ' + (S.files.fya?.name || 'sin archivo de facturación'), ancho, chico), chico, false, 'l', gris); y += Math.round(fs * 1.2);
+    P.text(Mg, y, cortar(nombre + ' · ' + (porRep ? 'desglosado por viaje y reparto' : 'unificado por viaje') + ' · generado por ' + (S.me?.name || 'Administración') + ' el ' + t.toLocaleString('es-AR') + ' · ' + (S.files.fya?.name || 'sin archivo de facturación'), ancho, chico), chico, false, 'l', gris); y += Math.round(fs * 1.2);
     P.text(Mg, y, cortar('FAC: unidades facturadas · NC: notas de crédito (vuelven al stock). En amarillo: lo que coincide (±' + fmt(tol) + ' %) con la diferencia del artículo.', ancho, chico), chico, false, 'l', gris); y += 10;
   };
   const lugar = h => { if (y + h > P.H - 30) { pagina(); return true; } return false; };
@@ -5175,17 +5188,18 @@ function yPdfChofer(L, nombre) {
   const G = new Map(), conVenta = new Set();
   for (const x of yVentas()) {
     if (!D.has(x.c) || x.ms === false) continue;
-    const ch = x.ch || 'Sin chofer', k = porRep ? ch + '\u0001' + (x.viaje || '') : ch;
-    const g = G.get(k) || { ch, viaje: x.viaje || '', viajes: new Set(), arts: new Map() }; G.set(k, g); if (x.viaje) g.viajes.add(x.viaje);
+    // Unificado: una grilla por chofer y viaje (columna VIAJE). Desglosado: por viaje y reparto (un viaje puede tener varios repartos)
+    const ch = x.ch || 'Sin chofer', k = ch + '\u0001' + (x.viaje || '') + (porRep ? '\u0001' + (x.rep || '') : '');
+    const g = G.get(k) || { ch, viaje: x.viaje || '', rep: x.rep || '', reps: new Set(), arts: new Map() }; G.set(k, g); if (x.rep) g.reps.add(x.rep);
     const r = g.arts.get(x.c) || { f: 0, n: 0 }; r.n += Number(x.cred) || 0; r.f += x.q + (Number(x.cred) || 0); g.arts.set(x.c, r); conVenta.add(x.c);
   }
-  const grupos = [...G.values()].sort((a, b) => (/despacho/i.test(a.ch) ? 1 : 0) - (/despacho/i.test(b.ch) ? 1 : 0) || yCmp(a.ch, b.ch) || yCmp(a.viaje, b.viaje));
+  const grupos = [...G.values()].sort((a, b) => (/despacho/i.test(a.ch) ? 1 : 0) - (/despacho/i.test(b.ch) ? 1 : 0) || yCmp(a.ch, b.ch) || yCmp(a.viaje, b.viaje) || yCmp(a.rep, b.rep));
   const W = { c: 68, f: 60, n: 60 }; W.d = ancho - W.c - W.f - W.n;
   const X = { c: Mg }; X.d = X.c + W.c; X.f = X.d + W.d; X.n = X.f + W.f;
   const cab = (g, cont) => {
-    const tit = g.ch + (porRep ? (g.viaje ? ' · Reparto ' + g.viaje : ' · sin reparto') : '') + (cont ? ' (continuación)' : '');
+    const tit = g.ch + (g.viaje ? ' · Viaje ' + g.viaje : ' · sin viaje') + (porRep ? (g.rep ? ' · Reparto ' + g.rep : ' · sin reparto') : '') + (cont ? ' (continuación)' : '');
     P.rect(Mg, y, ancho, lh + 6, '#dde7f0'); P.text(Mg + pad, y + lh + 1, cortar(tit, ancho - 2 * pad - 160, fs + 1.5, true), fs + 1.5, true, 'l', cfg.cTit);
-    if (!porRep && g.viajes.size) P.text(Mg + ancho - pad, y + lh + 1, cortar('Repartos: ' + [...g.viajes].sort(yCmp).join(', '), 155, fs - 1, false), fs - 1, false, 'r', gris);
+    if (!porRep && g.reps.size) P.text(Mg + ancho - pad, y + lh + 1, cortar('Repartos: ' + [...g.reps].sort(yCmp).join(', '), 155, fs - 1, false), fs - 1, false, 'r', gris);
     y += lh + 6; P.rect(Mg, y, ancho, lh + 2, cfg.cHead);
     const hy = y + lh - 1, hs = fs - 1.5;
     P.text(X.c + pad, hy, 'COD', hs, true, 'l', '#333333'); P.text(X.d + pad, hy, 'DESCRIPCIÓN', hs, true, 'l', '#333333'); P.text(X.f + W.f - pad, hy, 'FAC', hs, true, 'r', '#333333'); P.text(X.n + W.n - pad, hy, 'NC', hs, true, 'r', '#333333'); y += lh + 2;
@@ -5263,6 +5277,11 @@ document.addEventListener('click', async e => {
       S.ui.yEgrConf = false; S.ui.ySel = new Set();
       await yGuardar({ pend: resto }, n + ' egresado' + (n === 1 ? '' : 's') + ': ya no figura' + (n === 1 ? '' : 'n') + ' como pendiente' + (n === 1 ? '' : 's') + '.'); break;
     }
+    case 'yExclAdd': {
+      const c = t.dataset.c, l = yDifs().find(x => x.c === c); if (yOculto(c)) break;
+      await yGuardar({ excl: [...yOpc().excl, { c, d: l?.d || yDesc(c) || '', n: '' }] }, c + ' no se muestra más. Se puede volver a mostrar desde Configuración.'); break;
+    }
+    case 'yExclDel': await yGuardar({ excl: yOpc().excl.filter(x => x.c !== t.dataset.c) }, t.dataset.c + ' vuelve a mostrarse.'); break;
     case 'yProvDel': { const provs = yOpc().provs.filter((_, i) => i !== Number(t.dataset.i)); await yGuardar({ provs }, 'Proveedor quitado.'); break; }
   }
 });
@@ -5272,7 +5291,7 @@ document.addEventListener('change', async e => {
   if (a === 'yPdfTipo') { if (S.ui.yPdf) S.ui.yPdf.tipo = t.value; }
   else if (a === 'yPdfSep') { if (S.ui.yPdf) S.ui.yPdf.sep = t.value === '1'; }
   else if (a === 'yPendSel') { const sel = S.ui.ySel ||= new Set(); if (t.checked) sel.add(t.dataset.id); else sel.delete(t.dataset.id); S.ui.yEgrConf = false; render(); }
-  else if (a === 'yReparto') await yGuardar({ porReparto: t.value === '1' }, t.value === '1' ? 'PDF por chofer: separado por reparto y chofer.' : 'PDF por chofer: unificado por chofer.');
+  else if (a === 'yReparto') await yGuardar({ porReparto: t.value === '1' }, t.value === '1' ? 'PDF por chofer: desglosado por viaje y reparto.' : 'PDF por chofer: unificado por viaje.');
   else if (a === 'yProvEd') {
     const i = Number(t.dataset.i), k = t.dataset.k, provs = yOpc().provs.map(p => ({ ...p })); if (!provs[i]) return;
     const val = k === 'p' ? yPrefijos({ p: t.value }).join(', ') : t.value.trim();
@@ -5282,8 +5301,15 @@ document.addEventListener('change', async e => {
   }
 });
 document.addEventListener('submit', async e => {
-  const id = e.target?.id; if (id !== 'fYPend' && id !== 'fYProv') return;
+  const id = e.target?.id; if (id !== 'fYPend' && id !== 'fYProv' && id !== 'fYExcl') return;
   e.preventDefault(); if (!yEs()) return;
+  if (id === 'fYExcl') {
+    const c = yCod(yF('xc')), n = String(yF('xn')).trim();
+    if (!c || c === '*') { toast('Completá el código.'); return; }
+    if (yOpc().excl.some(x => x.c === c)) { toast(c + ' ya está en la lista.'); return; }
+    S.ui.yF.xc = ''; S.ui.yF.xn = '';
+    await yGuardar({ excl: [...yOpc().excl, { c, d: yDesc(c) || yDifs().find(l => l.c === c)?.d || '', n }] }, c + ' no se muestra más.'); $('#yxC')?.focus(); return;
+  }
   if (id === 'fYProv') {
     const n = String(yF('vn')).trim(), p = yPrefijos({ p: yF('vp') }).join(', ');
     if (!n || !p) { toast('Completá el proveedor y el prefijo.'); return; }
