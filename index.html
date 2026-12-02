@@ -338,7 +338,7 @@ dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;font-family:var(--f-mono)}
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb156';
+window.__VERSION = 'sb157';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -361,7 +361,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb156</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb157</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -5037,11 +5037,15 @@ function vYDif() {
       ${!sel && provs.length > 1 ? `<div class="row" style="gap:8px 18px"><label class="row" style="gap:6px"><input type="radio" name="ySep" data-act="yPdfSep" value="0" ${ask.sep ? '' : 'checked'}> <span>Todo junto</span></label>
         <label class="row" style="gap:6px"><input type="radio" name="ySep" data-act="yPdfSep" value="1" ${ask.sep ? 'checked' : ''}> <span>Separado por proveedor (cada uno en su hoja)</span></label></div>` : ''}
       <div class="row"><button class="btn pri" data-act="yPdfOk">Descargar PDF</button><button class="btn" data-act="yPdfNo">Cancelar</button></div></div>` : ''}
+    ${(() => { const x = S.ui.yExclConf && L.find(l => l.c === S.ui.yExclConf); return x ? `<div class="confirm stack" style="gap:8px">
+      <span>¿Seguro que no querés que salga <b class="mono">${esc(x.c)}</b> ${esc(x.d || '')} (diferencia ${fmtS(x.dif)})?</span>
+      <span class="small muted"><b>Filtrar siempre</b>: pasa a "Artículos que no salen" y no aparece más, ni hoy ni los próximos días, hasta que lo saques de esa lista en Configuración. <b>Solo por hoy</b>: se quita de la lista de hoy y nada más.</span>
+      <div class="row"><button class="btn pri sm" data-act="yExclAdd" data-c="${esc(x.c)}">Sí, filtrar siempre</button><button class="btn sm" data-act="yQuitar" data-c="${esc(x.c)}">Solo por hoy</button><button class="btn sm" data-act="yExclNo">Cancelar</button></div></div>` : ''; })()}
     <div class="tablebox"><table><thead><tr><th>Código</th><th>Descripción</th><th>Proveedor</th>${hayCant ? '<th class="n">Sistema</th><th class="n">Contado</th>' : ''}<th class="n">Diferencia</th>${hayPend ? '<th class="n">Falta egresar</th><th class="n">Dif. final</th>' : ''}<th></th></tr></thead>
       <tbody>${L.map(l => `<tr><td class="mono"><b>${esc(l.c)}</b></td><td class="desc">${esc(l.d || '—')}</td><td class="small">${l.prov === 'Sin proveedor' ? '<span class="muted">Sin proveedor</span>' : esc(l.prov)}</td>
         ${hayCant ? `<td class="n">${yNumTxt(l.sis)}</td><td class="n">${yNumTxt(l.cont)}</td>` : ''}<td class="n dif"><b style="color:${l.dif < 0 ? 'var(--bad)' : 'var(--ok)'}">${fmtS(l.dif)}</b></td>
         ${hayPend ? `<td class="n">${l.pend ? fmtS(l.pend) : ''}</td><td class="n"><b style="color:${l.fin < 0 ? 'var(--bad)' : l.fin > 0 ? 'var(--ok)' : 'var(--muted)'}">${l.fin ? fmtS(l.fin) : '0'}</b></td>` : ''}
-        <td style="white-space:nowrap"><button class="btn xs" data-act="yExclAdd" data-c="${esc(l.c)}" title="No mostrar nunca más este artículo (ficticio)">No mostrar</button> <button class="btn xs" data-act="yQuitar" data-c="${esc(l.c)}" title="Quitar de la lista de hoy">✕</button></td></tr>`).join('')}</tbody></table></div>
+        <td style="white-space:nowrap"><button class="btn xs" data-act="yExclAsk" data-c="${esc(l.c)}" title="Que no salga: solo por hoy o filtrarlo para siempre">Filtrar</button></td></tr>`).join('')}</tbody></table></div>
     ${yOcultos() ? `<span class="small muted"><b>${yOcultos()}</b> artículo${yOcultos() === 1 ? '' : 's'} de lo pegado no se muestra${yOcultos() === 1 ? '' : 'n'} porque está${yOcultos() === 1 ? '' : 'n'} en "Artículos que no salen". <button class="btn xs" data-act="tab" data-v="yCfg">Ver la lista</button></span>` : ''}
     <span class="small muted">La lista queda en esta PC hasta mañana o hasta que la vacíes. "Falta egresar" suma lo cargado en esa pestaña: compensa el faltante hasta que le des egreso.</span>` : `<div class="panel empty">${yOcultos() ? 'Todos los artículos pegados están en "Artículos que no salen".' : 'Todavía no hay artículos: pegá el texto arriba y tocá <b>Leer el texto</b>.'}</div>`}
   </div>`;
@@ -5252,7 +5256,9 @@ document.addEventListener('click', async e => {
       toast(L.length + ' artículo' + (L.length === 1 ? '' : 's') + ' leído' + (L.length === 1 ? '' : 's') + (mal ? ' · ' + mal + ' renglón' + (mal === 1 ? '' : 'es') + ' sin leer' : '') + '.'); render(); break;
     }
     case 'yVaciar': yDifsPoner([]); S.ui.yPdf = null; S.ui.yProv = ''; render(); toast('Lista vaciada.'); break;
-    case 'yQuitar': yDifsPoner(yDifs().filter(l => l.c !== t.dataset.c)); render(); break;
+    case 'yQuitar': S.ui.yExclConf = null; yDifsPoner(yDifs().filter(l => l.c !== t.dataset.c)); render(); toast(t.dataset.c + ' quitado de la lista de hoy.'); break;
+    case 'yExclAsk': S.ui.yExclConf = S.ui.yExclConf === t.dataset.c ? null : t.dataset.c; S.ui.yPdf = null; render(); break;
+    case 'yExclNo': S.ui.yExclConf = null; render(); break;
     case 'yPdfAsk': S.ui.yPdf = S.ui.yPdf ? null : { tipo: S.ui.yTipo || 'ciego', sep: false }; render(); break;
     case 'yPdfNo': S.ui.yPdf = null; render(); break;
     case 'yPdfOk': {
@@ -5278,8 +5284,8 @@ document.addEventListener('click', async e => {
       await yGuardar({ pend: resto }, n + ' egresado' + (n === 1 ? '' : 's') + ': ya no figura' + (n === 1 ? '' : 'n') + ' como pendiente' + (n === 1 ? '' : 's') + '.'); break;
     }
     case 'yExclAdd': {
-      const c = t.dataset.c, l = yDifs().find(x => x.c === c); if (yOculto(c)) break;
-      await yGuardar({ excl: [...yOpc().excl, { c, d: l?.d || yDesc(c) || '', n: '' }] }, c + ' no se muestra más. Se puede volver a mostrar desde Configuración.'); break;
+      const c = t.dataset.c, l = yDifs().find(x => x.c === c); S.ui.yExclConf = null; if (yOculto(c)) break;
+      await yGuardar({ excl: [...yOpc().excl, { c, d: l?.d || yDesc(c) || '', n: '' }] }, c + ' filtrado: no sale más. Se puede volver a mostrar desde Configuración.'); break;
     }
     case 'yExclDel': await yGuardar({ excl: yOpc().excl.filter(x => x.c !== t.dataset.c) }, t.dataset.c + ' vuelve a mostrarse.'); break;
     case 'yProvDel': { const provs = yOpc().provs.filter((_, i) => i !== Number(t.dataset.i)); await yGuardar({ provs }, 'Proveedor quitado.'); break; }
