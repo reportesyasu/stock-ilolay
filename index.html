@@ -338,7 +338,7 @@ dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;font-family:var(--f-mono)}
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb159';
+window.__VERSION = 'sb160';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -361,7 +361,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb159</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb160</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -4884,17 +4884,20 @@ function armarPdfDifMovs(c, difs, M, t) {
   pagina();
   // Arriba de todo: qué códigos tienen diferencia y de cuántas unidades (faltante y sobrante con sus colores)
   {
-    const L = [...difs].sort(cmpArt), an = Math.min(ancho, 440), wC = 52, wU = 100, hs = fs - 1.5;
+    // Contado, sistema y diferencia (en unidades), en ese orden, para ver si hay que volver a tocar algún valor
+    const L = [...difs].sort(cmpArt), an = Math.min(ancho, 540), wC = 52, wK = 66, wS = 66, wU = 92, hs = fs - 1.5;
     const cabDif = () => {
       P.rect(Mg, y, an, lh + 2, cfg.cHead); const hy = y + lh - 1;
-      P.text(Mg + pad, hy, 'COD', hs, true, 'l', '#333333'); P.text(Mg + wC + pad, hy, 'DESCRIPCIÓN', hs, true, 'l', '#333333'); P.text(Mg + an - pad, hy, 'DIFERENCIA (U)', hs, true, 'r', '#333333'); y += lh + 2;
+      P.text(Mg + pad, hy, 'COD', hs, true, 'l', '#333333'); P.text(Mg + wC + pad, hy, 'DESCRIPCIÓN', hs, true, 'l', '#333333');
+      P.text(Mg + an - wU - wS - pad, hy, 'CONTADO', hs, true, 'r', '#333333'); P.text(Mg + an - wU - pad, hy, 'SISTEMA', hs, true, 'r', '#333333'); P.text(Mg + an - pad, hy, 'DIFERENCIA (U)', hs, true, 'r', '#333333'); y += lh + 2;
     };
     y += 4; P.text(Mg, y + fs + 2, 'Artículos con diferencia (' + L.length + ')', fs + 2, true, 'l', cfg.cTit); y += lh + 8;
     cabDif();
     for (const l of L) {
       if (lugar(lh + 2)) cabDif();
       P.text(Mg + pad, y + lh - 2, l.c, fs, true);
-      P.text(Mg + wC + pad, y + lh - 2, cortar(S.maestro[l.c]?.dc || l.d || '', an - wC - wU - 2 * pad, fs, false), fs);
+      P.text(Mg + wC + pad, y + lh - 2, cortar(S.maestro[l.c]?.dc || l.d || '', an - wC - wK - wS - wU - 2 * pad, fs, false), fs);
+      P.text(Mg + an - wU - wS - pad, y + lh - 2, fmt(l.cont), fs, false, 'r'); P.text(Mg + an - wU - pad, y + lh - 2, fmt(l.sis), fs, false, 'r');
       P.text(Mg + an - pad, y + lh - 2, fmtS(l.dif), fs, true, 'r', l.dif < 0 ? cfg.cNeg : cfg.cPos);
       y += lh + 2; if (cfg.sep !== false) P.line(Mg, y, Mg + an, y, cS, gS);
     }
@@ -5074,9 +5077,9 @@ function vYDif() {
       <span>¿Seguro que no querés que salga <b class="mono">${esc(x.c)}</b> ${esc(x.d || '')} ${x.est === 'sin' ? '(sin contar)' : '(diferencia ' + fmtS(x.dif) + ')'}?</span>
       <span class="small muted"><b>Filtrar siempre</b>: pasa a "Artículos que no salen" y no aparece más, ni hoy ni los próximos días, hasta que lo saques de esa lista en Configuración. <b>Solo por hoy</b>: se quita de la lista de hoy y nada más.</span>
       <div class="row"><button class="btn pri sm" data-act="yExclAdd" data-c="${esc(x.c)}">Sí, filtrar siempre</button><button class="btn sm" data-act="yQuitar" data-c="${esc(x.c)}">Solo por hoy</button><button class="btn sm" data-act="yExclNo">Cancelar</button></div></div>` : ''; })()}
-    <div class="tablebox"><table><thead><tr><th>Código</th><th>Descripción</th><th>Proveedor</th>${hayCant ? '<th class="n">Sistema</th><th class="n">Contado</th>' : ''}<th class="n">Diferencia</th>${hayPend ? '<th class="n">Falta egresar</th><th class="n">Dif. final</th>' : ''}<th></th></tr></thead>
+    <div class="tablebox"><table><thead><tr><th>Código</th><th>Descripción</th><th>Proveedor</th>${hayCant ? '<th class="n">Contado</th><th class="n">Sistema</th>' : ''}<th class="n">Diferencia</th>${hayPend ? '<th class="n">Falta egresar</th><th class="n">Dif. final</th>' : ''}<th></th></tr></thead>
       <tbody>${L.map(l => `<tr><td class="mono"><b>${esc(l.c)}</b></td><td class="desc">${esc(l.d || '—')}</td><td class="small">${l.prov === 'Sin proveedor' ? '<span class="muted">Sin proveedor</span>' : esc(l.prov)}</td>
-        ${hayCant ? `<td class="n">${yNumTxt(l.sis)}</td><td class="n">${yNumTxt(l.cont)}</td>` : ''}<td class="n dif">${l.est === 'sin' ? '<span class="muted small">sin contar</span>' : l.dif ? `<b style="color:${l.dif < 0 ? 'var(--bad)' : 'var(--ok)'}">${fmtS(l.dif)}</b>` : '<span class="muted">0</span>'}</td>
+        ${hayCant ? `<td class="n">${yNumTxt(l.cont)}</td><td class="n">${yNumTxt(l.sis)}</td>` : ''}<td class="n dif">${l.est === 'sin' ? '<span class="muted small">sin contar</span>' : l.dif ? `<b style="color:${l.dif < 0 ? 'var(--bad)' : 'var(--ok)'}">${fmtS(l.dif)}</b>` : '<span class="muted">0</span>'}</td>
         ${hayPend ? `<td class="n">${l.pend ? fmtS(l.pend) : ''}</td><td class="n">${l.est === 'sin' ? '' : `<b style="color:${l.fin < 0 ? 'var(--bad)' : l.fin > 0 ? 'var(--ok)' : 'var(--muted)'}">${l.fin ? fmtS(l.fin) : '0'}</b>`}</td>` : ''}
         <td style="white-space:nowrap"><button class="btn xs" data-act="yExclAsk" data-c="${esc(l.c)}" title="Que no salga: solo por hoy o filtrarlo para siempre">Filtrar</button></td></tr>`).join('')}</tbody></table></div>
     ${yOcultos() ? `<span class="small muted"><b>${yOcultos()}</b> artículo${yOcultos() === 1 ? '' : 's'} de lo pegado no se muestra${yOcultos() === 1 ? '' : 'n'} porque está${yOcultos() === 1 ? '' : 'n'} en "Artículos que no salen". <button class="btn xs" data-act="tab" data-v="yCfg">Ver la lista</button></span>` : ''}
@@ -5146,7 +5149,7 @@ function yPdfArticulos(tipo, grupos) {
   for (const [nombre, L] of grupos) {
     const hayPend = !ciego && L.some(l => l.pend && l.est !== 'sin'), hayCant = !ciego && L.some(l => l.sis !== null && l.sis !== undefined);
     const cols = ciego ? [['COD', 68, 'l'], ['DESCRIPCIÓN', 0, 'l'], ['CAJAS', 70, 'r'], ['UNIDADES', 70, 'r']]
-      : [['COD', 68, 'l'], ['DESCRIPCIÓN', 0, 'l'], ...(hayCant ? [['SISTEMA', 58, 'r'], ['CONTADO', 58, 'r']] : []), ['DIFERENCIA', 62, 'r'], ...(hayPend ? [['FALTA EGR.', 60, 'r'], ['DIF. FINAL', 60, 'r']] : [])];
+      : [['COD', 68, 'l'], ['DESCRIPCIÓN', 0, 'l'], ...(hayCant ? [['CONTADO', 58, 'r'], ['SISTEMA', 58, 'r']] : []), ['DIFERENCIA', 62, 'r'], ...(hayPend ? [['FALTA EGR.', 60, 'r'], ['DIF. FINAL', 60, 'r']] : [])];
     cols[1][1] = ancho - cols.reduce((s, c) => s + c[1], 0);
     const xs = []; { let xx = Mg; for (const c of cols) { xs.push(xx); xx += c[1]; } }
     const hF = ciego ? Math.max(lh + 8, 22) : lh + 4;
@@ -5207,17 +5210,19 @@ function yPdfChofer(L, nombre) {
   };
   const lugar = h => { if (y + h > P.H - 30) { pagina(); return true; } return false; };
   pagina();
-  { // Arriba de todo: códigos y diferencia en unidades
-    const an = Math.min(ancho, hayPend ? 520 : 460), wC = 68, cN = hayPend ? [['DIFERENCIA', 70], ['FALTA EGR.', 70], ['DIF. FINAL', 70]] : [['DIFERENCIA (U)', 100]], wN = cN.reduce((s, c) => s + c[1], 0);
-    const cab = () => { P.rect(Mg, y, an, lh + 2, cfg.cHead); const hy = y + lh - 1; P.text(Mg + pad, hy, 'COD', fs - 1.5, true, 'l', '#333333'); P.text(Mg + wC + pad, hy, 'DESCRIPCIÓN', fs - 1.5, true, 'l', '#333333'); let xr = Mg + an; for (const c of [...cN].reverse()) { P.text(xr - pad, hy, c[0], fs - 1.5, true, 'r', '#333333'); xr -= c[1]; } y += lh + 2; };
+  { // Arriba de todo: códigos con lo contado, lo que hay en sistema y la diferencia (en ese orden, como en la pantalla del sistema)
+    const hayCant = L.some(l => l.sis !== null && l.sis !== undefined), wC = 68;
+    const cN = [...(hayCant ? [['CONTADO', 62], ['SISTEMA', 62]] : []), ...(hayPend ? [['DIFERENCIA', 68], ['FALTA EGR.', 66], ['DIF. FINAL', 66]] : [['DIFERENCIA (U)', 86]])], wN = cN.reduce((s, c) => s + c[1], 0);
+    const an = Math.min(ancho, wC + 250 + wN), xN = {}; { let xr = Mg + an; for (const c of [...cN].reverse()) { xN[c[0]] = xr - pad; xr -= c[1]; } }
+    const cab = () => { P.rect(Mg, y, an, lh + 2, cfg.cHead); const hy = y + lh - 1; P.text(Mg + pad, hy, 'COD', fs - 1.5, true, 'l', '#333333'); P.text(Mg + wC + pad, hy, 'DESCRIPCIÓN', fs - 1.5, true, 'l', '#333333'); for (const c of cN) P.text(xN[c[0]], hy, c[0], fs - 1.5, true, 'r', '#333333'); y += lh + 2; };
     y += 4; P.text(Mg, y + fs + 2, 'Artículos con diferencia (' + L.length + ')', fs + 2, true, 'l', cfg.cTit); y += lh + 8; cab();
     for (const l of L) {
       if (lugar(lh + 2)) cab();
-      const b = y + lh - 2, col = v => v < 0 ? cfg.cNeg : v > 0 ? cfg.cPos : gris;
+      const b = y + lh - 2, col = v => v < 0 ? cfg.cNeg : v > 0 ? cfg.cPos : gris, kD = hayPend ? 'DIFERENCIA' : 'DIFERENCIA (U)';
       P.text(Mg + pad, b, l.c, fs, true); P.text(Mg + wC + pad, b, cortar(l.d || '', an - wC - wN - 2 * pad, fs, false), fs);
-      if (l.est === 'sin') P.text(Mg + an - pad, b, 'sin contar (' + yNumTxt(l.sis) + ' en sistema)', fs - 0.5, false, 'r', gris);
-      else if (hayPend) { P.text(Mg + an - 140 - pad, b, fmtS(l.dif), fs, false, 'r', col(l.dif)); if (l.pend) P.text(Mg + an - 70 - pad, b, fmtS(l.pend), fs, false, 'r'); P.text(Mg + an - pad, b, l.fin ? fmtS(l.fin) : '0', fs, true, 'r', col(l.fin)); }
-      else P.text(Mg + an - pad, b, fmtS(l.dif), fs, true, 'r', col(l.dif));
+      if (hayCant) { P.text(xN['CONTADO'], b, yNumTxt(l.cont), fs, false, 'r'); P.text(xN['SISTEMA'], b, yNumTxt(l.sis), fs, false, 'r'); }
+      if (l.est === 'sin') P.text(xN[kD], b, 'sin contar', fs - 0.5, false, 'r', gris);
+      else { P.text(xN[kD], b, fmtS(l.dif), fs, !hayPend, 'r', col(l.dif)); if (hayPend) { if (l.pend) P.text(xN['FALTA EGR.'], b, fmtS(l.pend), fs, false, 'r'); P.text(xN['DIF. FINAL'], b, l.fin ? fmtS(l.fin) : '0', fs, true, 'r', col(l.fin)); } }
       y += lh + 2; if (cfg.sep !== false) P.line(Mg, y, Mg + an, y, cS, gS);
     }
     y += 14;
