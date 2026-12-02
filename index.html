@@ -338,7 +338,7 @@ dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;font-family:var(--f-mono)}
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb157';
+window.__VERSION = 'sb158';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -361,7 +361,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb157</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb158</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -4966,17 +4966,43 @@ function yDifsPoner(L) { S.ui.yDifs = L; lsGuardar('yDifs', { dia: hoyISO(), L }
 const yPendDe = c => yR2(yOpc().pend.filter(p => p.c === c).reduce((s, p) => s + (Number(p.q) || 0), 0));
 // Lista de diferencias con proveedor, lo que falta egresar y la diferencia final (lo que falta egresar compensa el faltante)
 function yLista(prov) {
-  return yDifs().map(l => { const pend = yPendDe(l.c); return { ...l, d: l.d || yDesc(l.c), prov: yProvDe(l.c), pend, fin: yR2(l.dif + pend) }; })
+  return yDifs().map(l => { const pend = yPendDe(l.c); const sinC = l.dif === null || l.dif === undefined; return { ...l, dif: sinC ? null : l.dif, d: l.d || yDesc(l.c), prov: yProvDe(l.c), pend, fin: sinC ? null : yR2(l.dif + pend), est: sinC ? 'sin' : l.dif ? 'dif' : 'ok' }; })
     .filter(l => (!prov || l.prov === prov) && !yOculto(l.c)).sort((a, b) => yCmp(a.c, b.c));
 }
 // Artículos que no tienen que salir (ficticios): por código exacto, o por comienzo del código si termina en *
 function yOculto(c) { for (const e of yOpc().excl) { const k = String(e.c || ''); if (k.endsWith('*') ? c.startsWith(k.slice(0, -1)) : c === k) return true; } return false; }
 const yOcultos = () => yDifs().filter(l => yOculto(l.c)).length;
+// Qué se ve de la lista: con diferencia, sin contar, sin diferencia o todos (por defecto, con diferencia si ya hay alguna)
+const Y_VER = [['dif', 'Con diferencia'], ['sin', 'Sin contar'], ['ok', 'Sin diferencia'], ['todos', 'Todos']];
+function yVer(L) { const v = S.ui.yVer; if (v && (v === 'todos' || L.some(l => l.est === v))) return v; return L.some(l => l.est === 'dif') ? 'dif' : 'todos'; }
+const yVisibles = sel => { const P = yLista(sel), v = yVer(P); return P.filter(l => v === 'todos' || l.est === v); };
 const yProvsDe = L => [...new Set(L.map(l => l.prov))].sort((a, b) => (a === 'Sin proveedor' ? 1 : 0) - (b === 'Sin proveedor' ? 1 : 0) || yCmp(a, b));
 /* Lectura PROVISORIA del texto pegado (hasta tener el formato real de la página):
    un artículo por renglón, empezando por el código; al final 1 número = diferencia, 2 = sistema y contado, 3 = sistema, contado y diferencia.
    Lo que queda en el medio es la descripción. Separadores: tabulación, punto y coma o espacios. */
+/* Lectura de la página "Control de Stock" del sistema de Yasukawa, copiada entera y pegada:
+   renglones separados por tabulación con el encabezado ID · CODFAB · DESCRIPCION · COD.BARRAS · ESTADO · CONTADOS · EN SISTEMA.
+   Trae todos los artículos; el que todavía no se contó viene con CONTADOS vacío (queda "sin contar", sin diferencia). */
+function yLeerPagina(txt) {
+  const lineas = String(txt || '').split(/\r?\n/), h = lineas.findIndex(l => /\t/.test(l) && /(^|\t)\s*CODFAB\s*(\t|$)/i.test(l));
+  if (h < 0) return null;
+  const H = lineas[h].split('\t').map(x => x.trim().toUpperCase().replace(/\s+/g, ''));
+  const iC = H.indexOf('CODFAB'), iD = H.findIndex(x => x.startsWith('DESCRIP')), iK = H.findIndex(x => x.startsWith('CONTAD')), iS = H.findIndex(x => x.includes('SISTEMA'));
+  if (iC < 0 || iS < 0 || iK < 0) return null;
+  const out = new Map(); let mal = 0;
+  const n = v => { const t = String(v ?? '').trim(); return t === '' ? null : Core.num(t); };
+  for (let i = h + 1; i < lineas.length; i++) {
+    const p = lineas[i].split('\t'); if (p.length <= Math.max(iC, 2)) continue;
+    const c = yCod(p[iC]); if (!c) continue;
+    if (!/\d/.test(c)) { mal++; continue; }
+    const sis = n(p[iS]), cont = n(p[iK]);
+    out.set(c, { c, d: iD >= 0 ? String(p[iD] || '').trim() : '', sis, cont, dif: cont === null ? null : yR2(cont - (sis || 0)) });
+  }
+  const m = String(txt).match(/sin\s+contar\s*:\s*(\d+)/i);
+  return { L: [...out.values()], mal, pagina: true, sinContarPag: m ? Number(m[1]) : null };
+}
 function yLeerTexto(txt) {
+  const pg = yLeerPagina(txt); if (pg && pg.L.length) return pg;
   const out = new Map(); let mal = 0;
   for (const raw of String(txt || '').split(/\r?\n/)) {
     const ln = raw.trim(); if (!ln) continue;
@@ -5007,10 +5033,11 @@ function vYasu(t) {
 function vYDif() {
   const fy = S.files.fya, nV = yVentas().filter(x => x.ms !== false).length, todos = yLista(''), provs = yProvsDe(todos);
   if (S.ui.yProv && !provs.includes(S.ui.yProv)) S.ui.yProv = '';
-  const sel = S.ui.yProv || '', L = todos.filter(l => !sel || l.prov === sel), hayPend = L.some(l => l.pend), hayCant = L.some(l => l.sis !== null && l.sis !== undefined);
+  const sel = S.ui.yProv || '', LP = todos.filter(l => !sel || l.prov === sel), ver = yVer(LP), L = LP.filter(l => ver === 'todos' || l.est === ver), hayPend = L.some(l => l.pend && l.est !== 'sin'), hayCant = L.some(l => l.sis !== null && l.sis !== undefined);
+  const nDif = LP.filter(l => l.est === 'dif').length;
   const ask = S.ui.yPdf, nSinProv = todos.filter(l => l.prov === 'Sin proveedor').length;
   return `<div class="stack">
-    <div><h2>Yasukawa · Diferencias</h2><div class="small muted">Consultas sobre los artículos con diferencia: no es un stock, no se cuenta ni se cierra nada acá.</div></div>
+    <div><h2>Yasukawa · Diferencias</h2><div class="small muted">Consultas sobre el Control de Stock de Yasukawa: acá no se cuenta ni se cierra nada, se lee lo que se pega de la página.</div></div>
     <div class="panel stack" style="gap:10px">
       <div class="row" style="justify-content:space-between">
         <div class="stack" style="gap:2px"><h3 style="margin:0">Facturación Yasukawa del día</h3>
@@ -5019,9 +5046,9 @@ function vYDif() {
       </div>
     </div>
     <div class="panel stack" style="gap:10px">
-      <h3 style="margin:0">Artículos con diferencia</h3>
-      <span class="small muted"><b>Carga provisoria</b> (hasta adaptar la lectura al texto de la página): un artículo por renglón, empezando por el código completo (con su prefijo). Al final, un número = diferencia; dos números = sistema y contado; tres = sistema, contado y diferencia. Lo del medio se toma como descripción.</span>
-      <textarea id="yTxt" data-yf="txt" rows="5" class="mono" style="font-size:13px" placeholder="21/1031  LECHE ENTERA X 1 L  120  108&#10;35/204  -6">${esc(yF('txt'))}</textarea>
+      <h3 style="margin:0">Control de Stock (pegar la página)</h3>
+      <span class="small muted">En la página <b>Control de Stock</b> del sistema, seleccioná todo (Ctrl+A), copiá (Ctrl+C) y pegalo acá (Ctrl+V). Se leen todos los artículos con lo que hay en sistema y lo contado; los que todavía no se contaron quedan como "sin contar". Cada vez que pegás de nuevo se reemplaza la lista.</span>
+      <textarea id="yTxt" data-yf="txt" rows="5" class="mono" style="font-size:13px" placeholder="Pegá acá la página de Control de Stock completa">${esc(yF('txt'))}</textarea>
       <div class="row"><button class="btn pri" data-act="yLeer">Leer el texto</button>${todos.length ? `<button class="btn sm" data-act="yLeer" data-v="sumar" title="Agrega lo pegado a la lista que ya está">Agregar a la lista</button><button class="btn sm danger" data-act="yVaciar">Vaciar la lista</button>` : ''}</div>
     </div>
     ${todos.length ? `
@@ -5030,21 +5057,22 @@ function vYDif() {
       <div class="chips" role="group" aria-label="Proveedor"><button class="chip" data-act="yProv" data-v="" aria-pressed="${!sel}">Todos<span class="c">${todos.length}</span></button>${provs.map(p => `<button class="chip" data-act="yProv" data-v="${esc(p)}" aria-pressed="${sel === p}">${esc(p)}<span class="c">${todos.filter(l => l.prov === p).length}</span></button>`).join('')}</div>
       <div class="row"><button class="btn pri" data-act="yPdfAsk">PDF de artículos</button><button class="btn" data-act="yPdfCh" title="Qué chofer llevó cada artículo con diferencia, totalizado por artículo">PDF por chofer</button></div>
     </div>
+    <div class="chips" role="group" aria-label="Qué ver">${Y_VER.map(([k, n]) => { const c = k === 'todos' ? LP.length : LP.filter(l => l.est === k).length; return c || k === 'todos' ? `<button class="chip" data-act="yVer" data-v="${k}" aria-pressed="${ver === k}">${n}<span class="c">${c}</span></button>` : ''; }).join('')}</div>
     ${ask ? `<div class="confirm">
-      <b>PDF de artículos · ${esc(sel || 'todos los proveedores')} (${L.length})</b>
-      <div class="row" style="gap:8px 18px"><label class="row" style="gap:6px"><input type="radio" name="yTipo" data-act="yPdfTipo" value="ciego" ${ask.tipo !== 'dif' ? 'checked' : ''}> <span><b>En ciego</b>: código, descripción y lugar para anotar el conteo</span></label>
-        <label class="row" style="gap:6px"><input type="radio" name="yTipo" data-act="yPdfTipo" value="dif" ${ask.tipo === 'dif' ? 'checked' : ''}> <span><b>Con diferencia</b>: sistema, contado y diferencia</span></label></div>
+      <b>PDF de artículos · ${esc(sel || 'todos los proveedores')}</b>
+      <div class="row" style="gap:8px 18px"><label class="row" style="gap:6px"><input type="radio" name="yTipo" data-act="yPdfTipo" value="ciego" ${ask.tipo !== 'dif' ? 'checked' : ''}> <span><b>En ciego</b>: código, descripción y lugar para anotar el conteo · los <b>${L.length}</b> que están en pantalla (${esc(Y_VER.find(x => x[0] === ver)[1].toLowerCase())})</span></label>
+        <label class="row" style="gap:6px"><input type="radio" name="yTipo" data-act="yPdfTipo" value="dif" ${ask.tipo === 'dif' ? 'checked' : ''}> <span><b>Con diferencia</b>: sistema, contado y diferencia · los <b>${nDif}</b> que tienen diferencia</span></label></div>
       ${!sel && provs.length > 1 ? `<div class="row" style="gap:8px 18px"><label class="row" style="gap:6px"><input type="radio" name="ySep" data-act="yPdfSep" value="0" ${ask.sep ? '' : 'checked'}> <span>Todo junto</span></label>
         <label class="row" style="gap:6px"><input type="radio" name="ySep" data-act="yPdfSep" value="1" ${ask.sep ? 'checked' : ''}> <span>Separado por proveedor (cada uno en su hoja)</span></label></div>` : ''}
       <div class="row"><button class="btn pri" data-act="yPdfOk">Descargar PDF</button><button class="btn" data-act="yPdfNo">Cancelar</button></div></div>` : ''}
     ${(() => { const x = S.ui.yExclConf && L.find(l => l.c === S.ui.yExclConf); return x ? `<div class="confirm stack" style="gap:8px">
-      <span>¿Seguro que no querés que salga <b class="mono">${esc(x.c)}</b> ${esc(x.d || '')} (diferencia ${fmtS(x.dif)})?</span>
+      <span>¿Seguro que no querés que salga <b class="mono">${esc(x.c)}</b> ${esc(x.d || '')} ${x.est === 'sin' ? '(sin contar)' : '(diferencia ' + fmtS(x.dif) + ')'}?</span>
       <span class="small muted"><b>Filtrar siempre</b>: pasa a "Artículos que no salen" y no aparece más, ni hoy ni los próximos días, hasta que lo saques de esa lista en Configuración. <b>Solo por hoy</b>: se quita de la lista de hoy y nada más.</span>
       <div class="row"><button class="btn pri sm" data-act="yExclAdd" data-c="${esc(x.c)}">Sí, filtrar siempre</button><button class="btn sm" data-act="yQuitar" data-c="${esc(x.c)}">Solo por hoy</button><button class="btn sm" data-act="yExclNo">Cancelar</button></div></div>` : ''; })()}
     <div class="tablebox"><table><thead><tr><th>Código</th><th>Descripción</th><th>Proveedor</th>${hayCant ? '<th class="n">Sistema</th><th class="n">Contado</th>' : ''}<th class="n">Diferencia</th>${hayPend ? '<th class="n">Falta egresar</th><th class="n">Dif. final</th>' : ''}<th></th></tr></thead>
       <tbody>${L.map(l => `<tr><td class="mono"><b>${esc(l.c)}</b></td><td class="desc">${esc(l.d || '—')}</td><td class="small">${l.prov === 'Sin proveedor' ? '<span class="muted">Sin proveedor</span>' : esc(l.prov)}</td>
-        ${hayCant ? `<td class="n">${yNumTxt(l.sis)}</td><td class="n">${yNumTxt(l.cont)}</td>` : ''}<td class="n dif"><b style="color:${l.dif < 0 ? 'var(--bad)' : 'var(--ok)'}">${fmtS(l.dif)}</b></td>
-        ${hayPend ? `<td class="n">${l.pend ? fmtS(l.pend) : ''}</td><td class="n"><b style="color:${l.fin < 0 ? 'var(--bad)' : l.fin > 0 ? 'var(--ok)' : 'var(--muted)'}">${l.fin ? fmtS(l.fin) : '0'}</b></td>` : ''}
+        ${hayCant ? `<td class="n">${yNumTxt(l.sis)}</td><td class="n">${yNumTxt(l.cont)}</td>` : ''}<td class="n dif">${l.est === 'sin' ? '<span class="muted small">sin contar</span>' : l.dif ? `<b style="color:${l.dif < 0 ? 'var(--bad)' : 'var(--ok)'}">${fmtS(l.dif)}</b>` : '<span class="muted">0</span>'}</td>
+        ${hayPend ? `<td class="n">${l.pend ? fmtS(l.pend) : ''}</td><td class="n">${l.est === 'sin' ? '' : `<b style="color:${l.fin < 0 ? 'var(--bad)' : l.fin > 0 ? 'var(--ok)' : 'var(--muted)'}">${l.fin ? fmtS(l.fin) : '0'}</b>`}</td>` : ''}
         <td style="white-space:nowrap"><button class="btn xs" data-act="yExclAsk" data-c="${esc(l.c)}" title="Que no salga: solo por hoy o filtrarlo para siempre">Filtrar</button></td></tr>`).join('')}</tbody></table></div>
     ${yOcultos() ? `<span class="small muted"><b>${yOcultos()}</b> artículo${yOcultos() === 1 ? '' : 's'} de lo pegado no se muestra${yOcultos() === 1 ? '' : 'n'} porque está${yOcultos() === 1 ? '' : 'n'} en "Artículos que no salen". <button class="btn xs" data-act="tab" data-v="yCfg">Ver la lista</button></span>` : ''}
     <span class="small muted">La lista queda en esta PC hasta mañana o hasta que la vacíes. "Falta egresar" suma lo cargado en esa pestaña: compensa el faltante hasta que le des egreso.</span>` : `<div class="panel empty">${yOcultos() ? 'Todos los artículos pegados están en "Artículos que no salen".' : 'Todavía no hay artículos: pegá el texto arriba y tocá <b>Leer el texto</b>.'}</div>`}
@@ -5246,14 +5274,19 @@ document.addEventListener('click', async e => {
   }
   if (!yEs()) return;
   switch (a) {
-    case 'yProv': S.ui.yProv = v || ''; render(); break;
+    case 'yProv': S.ui.yProv = v || ''; S.ui.yPdf = null; render(); break;
+    case 'yVer': S.ui.yVer = v; S.ui.yPdf = null; render(); break;
     case 'yLeer': {
-      const { L, mal } = yLeerTexto(yF('txt'));
-      if (!L.length) { toast(yF('txt').trim() ? 'No pude leer ningún artículo: cada renglón tiene que empezar con el código y terminar con la cantidad.' : 'Pegá primero el texto.'); break; }
+      const leido = yLeerTexto(yF('txt')), { L, mal } = leido;
+      if (!L.length) { toast(yF('txt').trim() ? 'No pude leer ningún artículo: pegá la página de Control de Stock completa, con el renglón de títulos (ID, CODFAB, DESCRIPCION…).' : 'Pegá primero el texto.'); break; }
+      { const nS = L.filter(l => l.dif === null).length; S.ui.yAviso = leido.pagina && leido.sinContarPag !== null && leido.sinContarPag !== nS ? ' OJO: la página dice ' + leido.sinContarPag + ' sin contar y leí ' + nS + '.' : ''; }
       let fin = L;
       if (v === 'sumar') { const M = new Map(yDifs().map(l => [l.c, l])); for (const l of L) M.set(l.c, l); fin = [...M.values()]; }
       yDifsPoner(fin); S.ui.yF.txt = ''; S.ui.yPdf = null;
-      toast(L.length + ' artículo' + (L.length === 1 ? '' : 's') + ' leído' + (L.length === 1 ? '' : 's') + (mal ? ' · ' + mal + ' renglón' + (mal === 1 ? '' : 'es') + ' sin leer' : '') + '.'); render(); break;
+      S.ui.yVer = null; S.ui.yExclConf = null;
+      { const nD = L.filter(l => l.dif).length, nS = L.filter(l => l.dif === null || l.dif === undefined).length;
+        toast(L.length + ' artículo' + (L.length === 1 ? '' : 's') + ' leído' + (L.length === 1 ? '' : 's') + ': ' + nD + ' con diferencia' + (nS ? ', ' + nS + ' sin contar' : '') + (mal ? ' · ' + mal + ' renglón' + (mal === 1 ? '' : 'es') + ' sin leer' : '') + '.' + (S.ui.yAviso || '')); S.ui.yAviso = ''; }
+      render(); break;
     }
     case 'yVaciar': yDifsPoner([]); S.ui.yPdf = null; S.ui.yProv = ''; render(); toast('Lista vaciada.'); break;
     case 'yQuitar': S.ui.yExclConf = null; yDifsPoner(yDifs().filter(l => l.c !== t.dataset.c)); render(); toast(t.dataset.c + ' quitado de la lista de hoy.'); break;
@@ -5262,14 +5295,14 @@ document.addEventListener('click', async e => {
     case 'yPdfAsk': S.ui.yPdf = S.ui.yPdf ? null : { tipo: S.ui.yTipo || 'ciego', sep: false }; render(); break;
     case 'yPdfNo': S.ui.yPdf = null; render(); break;
     case 'yPdfOk': {
-      const ask = S.ui.yPdf || { tipo: 'ciego' }, sel = S.ui.yProv || '', L = yLista(sel); if (!L.length) { toast('No hay artículos para imprimir.'); break; }
+      const ask = S.ui.yPdf || { tipo: 'ciego' }, sel = S.ui.yProv || '', L = ask.tipo === 'dif' ? yLista(sel).filter(l => l.est === 'dif') : yVisibles(sel); if (!L.length) { toast(ask.tipo === 'dif' ? 'No hay artículos con diferencia para imprimir.' : 'No hay artículos para imprimir.'); break; }
       const provs = yProvsDe(L), grupos = !sel && ask.sep && provs.length > 1 ? provs.map(p => [p, L.filter(l => l.prov === p)]) : [[sel || (provs.length === 1 ? provs[0] : 'Todos los proveedores'), L]];
       try { descargar(yNombreArch('Yasukawa ' + (ask.tipo === 'dif' ? 'con diferencia' : 'en ciego') + (sel ? ' ' + sel : '')), yPdfArticulos(ask.tipo, grupos)); S.ui.yTipo = ask.tipo; S.ui.yPdf = null; render(); toast('PDF descargado (' + L.length + ' artículo' + (L.length === 1 ? '' : 's') + ').'); }
       catch (er) { console.error(er); toast('No se pudo armar el PDF: ' + er.message); }
       break;
     }
     case 'yPdfCh': {
-      const sel = S.ui.yProv || '', L = yLista(sel); if (!L.length) { toast('No hay artículos con diferencia cargados.'); break; }
+      const sel = S.ui.yProv || '', L = yLista(sel).filter(l => l.est === 'dif'); if (!L.length) { toast('No hay artículos con diferencia' + (sel ? ' de ' + sel : '') + '.'); break; }
       if (!S.files.fya) { toast('Falta cargar el archivo de Facturación Yasukawa del día.'); break; }
       try { descargar(yNombreArch('Yasukawa por chofer' + (sel ? ' ' + sel : '')), yPdfChofer(L, sel || 'Todos los proveedores')); toast('PDF por chofer descargado.'); }
       catch (er) { console.error(er); toast('No se pudo armar el PDF: ' + er.message); }
