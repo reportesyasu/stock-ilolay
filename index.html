@@ -338,7 +338,7 @@ dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;font-family:var(--f-mono)}
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb162';
+window.__VERSION = 'sb163';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -361,7 +361,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb162</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb163</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -642,7 +642,7 @@ const Core = (() => {
       const cred = num(cel(r, c.cred));
       // Todas las ventas con el código completo (con prefijo), de cualquier proveedor: para las consultas de Yasukawa
       { const full = clean(cel(r, c.cod)).replace(/^'+/, '').replace(/\s+/g, '').toUpperCase();
-        if (full) todo.push({ c: full, d: clean(cel(r, c.desc)), ch: clean(cel(r, c.ch)) || 'Sin chofer', viaje: clean(cel(r, c.viaje)), rep: clean(cel(r, c.rep)), q: num(cel(r, c.q)) - cred, cred, ms: U(cel(r, c.ms)) !== 'NO' }); }
+        if (full) todo.push({ c: full, d: clean(cel(r, c.desc)), ch: clean(cel(r, c.ch)) || 'Sin chofer', viaje: clean(cel(r, c.viaje)), rep: clean(cel(r, c.rep)), q: num(cel(r, c.q)) - cred, cred, ms: U(cel(r, c.ms)) !== 'NO', cli: clean(cel(r, c.cli)), nc: clean(cel(r, c.nc)) }); }
       const cod = codPre(cel(r, c.cod), prefijo); if (!cod) continue;
       filas.push({ o: 'Y', c: cod, comp: clean(cel(r, c.comp)), cli: clean(cel(r, c.cli)), nc: clean(cel(r, c.nc)), dom: c.dom >= 0 ? clean(cel(r, c.dom)).replace(/^'+/, '') : '', loc: clean(cel(r, c.loc)), ch: clean(cel(r, c.ch)) || 'Sin chofer',
         viaje: clean(cel(r, c.viaje)), f: fISO(cel(r, c.f)), h: clean(cel(r, c.hora)), q: num(cel(r, c.q)) - cred, cred, ms: U(cel(r, c.ms)) !== 'NO' });
@@ -5236,7 +5236,9 @@ function yPdfChofer(L, nombre) {
     // Unificado: una grilla por chofer y viaje (columna VIAJE). Desglosado: por viaje y reparto (un viaje puede tener varios repartos)
     const ch = x.ch || 'Sin chofer', k = ch + '\u0001' + (x.viaje || '') + (porRep ? '\u0001' + (x.rep || '') : '');
     const g = G.get(k) || { ch, viaje: x.viaje || '', rep: x.rep || '', reps: new Set(), arts: new Map() }; G.set(k, g); if (x.rep) g.reps.add(x.rep);
-    const r = g.arts.get(x.c) || { f: 0, n: 0 }; r.n += Number(x.cred) || 0; r.f += x.q + (Number(x.cred) || 0); g.arts.set(x.c, r); conVenta.add(x.c);
+    const r = g.arts.get(x.c) || { f: 0, n: 0, cli: new Map() }; r.n += Number(x.cred) || 0; r.f += x.q + (Number(x.cred) || 0); g.arts.set(x.c, r); conVenta.add(x.c);
+    // Despacho depósito: se detalla a qué cliente fue cada artículo (en los demás choferes no)
+    if (/despacho/i.test(ch) && (x.cli || x.nc)) { const kc = [x.nc, x.cli].filter(Boolean).join(' - '), rc = r.cli.get(kc) || { f: 0, n: 0 }; rc.n += Number(x.cred) || 0; rc.f += x.q + (Number(x.cred) || 0); r.cli.set(kc, rc); }
   }
   const grupos = [...G.values()].sort((a, b) => (/despacho/i.test(a.ch) ? 1 : 0) - (/despacho/i.test(b.ch) ? 1 : 0) || yCmp(a.ch, b.ch) || yCmp(a.viaje, b.viaje) || yCmp(a.rep, b.rep));
   const W = { c: 68, f: 60, n: 60 }; W.d = ancho - W.c - W.f - W.n;
@@ -5260,7 +5262,16 @@ function yPdfChofer(L, nombre) {
       const b = y + fs + 2;
       P.text(X.c + pad, b, code, fs, true); P.text(X.d + pad, b, cortar(l.d || '', W.d - 2 * pad, fs, false), fs);
       P.text(X.f + W.f - pad, b, r.f ? fmt(yR2(r.f)) : '', fs, true, 'r'); if (r.n) P.text(X.n + W.n - pad, b, '+' + fmt(yR2(r.n)), fs, true, 'r', cfg.cPos);
-      y += h; if (cfg.sep !== false) P.line(Mg, y, Mg + ancho, y, cS, gS);
+      y += h;
+      for (const [nom, rc] of [...r.cli.entries()].sort((a, b) => yCmp(a[0], b[0]))) {
+        const hc = lh + 1; if (lugar(hc)) cab(g, true);
+        const bc = y + fs, fc = fs - 1;
+        if ([l.dif, l.fin].some(v => { const d = Math.abs(v); return d > 0 && [rc.f, rc.n, rc.f - rc.n].some(q => Math.abs(Math.abs(q) - d) <= d * tol / 100); })) P.rect(Mg, y, ancho, hc, '#fff3a6');
+        P.text(X.d + pad + 10, bc, cortar('· ' + nom, W.d - 2 * pad - 10, fc, false), fc, false, 'l', gris);
+        P.text(X.f + W.f - pad, bc, rc.f ? fmt(yR2(rc.f)) : '', fc, false, 'r', gris); if (rc.n) P.text(X.n + W.n - pad, bc, '+' + fmt(yR2(rc.n)), fc, false, 'r', cfg.cPos);
+        y += hc;
+      }
+      if (cfg.sep !== false) P.line(Mg, y, Mg + ancho, y, cS, gS);
     }
     y += 12;
   }
