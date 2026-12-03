@@ -338,7 +338,7 @@ dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;font-family:var(--f-mono)}
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb161';
+window.__VERSION = 'sb162';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -361,7 +361,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb161</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb162</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -4938,6 +4938,8 @@ function armarPdfDifMovs(c, difs, M, t) {
 const yEs = () => S.admin && S.ui.modo === 'yasu';
 const yCod = s => String(s ?? '').replace(/^'+/, '').replace(/\s+/g, '').toUpperCase();
 const yCmp = (a, b) => String(a).localeCompare(String(b), 'es', { numeric: true, sensitivity: 'base' });
+// Códigos de artículo: orden de texto, como los acomoda el sistema de Yasukawa (6/186, 6/306, 6/49, 6/632…)
+const yCmpC = (a, b) => { const x = String(a).toUpperCase(), y = String(b).toUpperCase(); return x < y ? -1 : x > y ? 1 : 0; };
 const yR2 = n => Math.round((Number(n) || 0) * 100) / 100;
 function yOpc() { const y = S.opciones.yasu || {}; return { provs: Array.isArray(y.provs) ? y.provs : [], pend: Array.isArray(y.pend) ? y.pend : [], excl: Array.isArray(y.excl) ? y.excl : [], porReparto: !!y.porReparto }; }
 async function yGuardar(cambio, msg) {
@@ -4970,7 +4972,7 @@ const yPendDe = c => yR2(yOpc().pend.filter(p => p.c === c).reduce((s, p) => s +
 // Lista de diferencias con proveedor, lo que falta egresar y la diferencia final (lo que falta egresar compensa el faltante)
 function yLista(prov) {
   return yDifs().map(l => { const pend = yPendDe(l.c); const sinC = l.dif === null || l.dif === undefined; return { ...l, dif: sinC ? null : l.dif, d: l.d || yDesc(l.c), prov: yProvDe(l.c), pend, fin: sinC ? null : yR2(l.dif + pend), est: sinC ? 'sin' : l.dif ? 'dif' : 'ok' }; })
-    .filter(l => (!prov || l.prov === prov) && !yOculto(l.c)).sort((a, b) => yCmp(a.c, b.c));
+    .filter(l => (!prov || l.prov === prov) && !yOculto(l.c)).sort((a, b) => yCmpC(a.c, b.c));
 }
 // Artículos que no tienen que salir (ficticios): por código exacto, o por comienzo del código si termina en *
 function yOculto(c) { for (const e of yOpc().excl) { const k = String(e.c || ''); if (k.endsWith('*') ? c.startsWith(k.slice(0, -1)) : c === k) return true; } return false; }
@@ -4980,7 +4982,7 @@ const Y_VER = [['dif', 'Con diferencia'], ['sin', 'Sin contar'], ['ok', 'Sin dif
 // "Con diferencia" incluye también lo que no se contó, marcado como "sin contar" (sin inventarle cantidad): primero las diferencias reales, después lo sin contar
 const yConDif = l => l.est !== 'ok';
 const yEnVer = (l, v) => v === 'todos' || l.est === v || (v === 'dif' && l.est === 'sin');
-const yOrdDif = L => [...L].sort((a, b) => (a.est === 'sin' ? 1 : 0) - (b.est === 'sin' ? 1 : 0) || yCmp(a.c, b.c));
+const yOrdDif = L => [...L].sort((a, b) => (a.est === 'sin' ? 1 : 0) - (b.est === 'sin' ? 1 : 0) || yCmpC(a.c, b.c));
 function yVer(L) { const v = S.ui.yVer; if (v && L.some(l => yEnVer(l, v))) return v; return L.some(l => l.est === 'dif') ? 'dif' : 'todos'; }
 const yVisibles = sel => { const P = yLista(sel), v = yVer(P), R = P.filter(l => yEnVer(l, v)); return v === 'dif' ? yOrdDif(R) : R; };
 const yProvsDe = L => [...new Set(L.map(l => l.prov))].sort((a, b) => (a === 'Sin proveedor' ? 1 : 0) - (b === 'Sin proveedor' ? 1 : 0) || yCmp(a, b));
@@ -5102,7 +5104,7 @@ function vYPend() {
       <div class="row"><button class="btn sm" data-act="yPendTodos">${sel.size === P.length ? 'Destildar todos' : 'Tildar todos'}</button><button class="btn pri" data-act="yPendEgr" ${sel.size ? '' : 'disabled'}>Egresar seleccionados${sel.size ? ' (' + sel.size + ')' : ''}</button></div></div>
     ${S.ui.yEgrConf && sel.size ? `<div class="confirm row"><span>¿Ya les diste egreso en el sistema a los <b>${sel.size}</b> seleccionados? Se sacan de esta lista.</span><button class="btn pri sm" data-act="yPendEgrOk">Sí, egresados</button><button class="btn sm" data-act="yPendNo">Cancelar</button></div>` : ''}
     <div class="tablebox"><table><thead><tr><th></th><th>Código</th><th>Descripción</th><th>Proveedor</th><th class="n">Cantidad</th><th>Observación</th><th>Cargado</th></tr></thead>
-      <tbody>${[...P].sort((a, b) => yCmp(a.c, b.c)).map(p => `<tr><td><input type="checkbox" data-act="yPendSel" data-id="${esc(p.id)}" ${sel.has(p.id) ? 'checked' : ''} aria-label="Seleccionar ${esc(p.c)}"></td><td class="mono"><b>${esc(p.c)}</b></td><td class="desc">${esc(p.d || yDesc(p.c) || '—')}</td><td class="small">${esc(yProvDe(p.c))}</td><td class="n"><b>${fmt(p.q)}</b></td><td>${esc(p.obs || '')}</td><td class="small muted">${p.f ? dm(p.f) : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="panel empty">No hay nada pendiente de egresar.</div>'}
+      <tbody>${[...P].sort((a, b) => yCmpC(a.c, b.c)).map(p => `<tr><td><input type="checkbox" data-act="yPendSel" data-id="${esc(p.id)}" ${sel.has(p.id) ? 'checked' : ''} aria-label="Seleccionar ${esc(p.c)}"></td><td class="mono"><b>${esc(p.c)}</b></td><td class="desc">${esc(p.d || yDesc(p.c) || '—')}</td><td class="small">${esc(yProvDe(p.c))}</td><td class="n"><b>${fmt(p.q)}</b></td><td>${esc(p.obs || '')}</td><td class="small muted">${p.f ? dm(p.f) : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="panel empty">No hay nada pendiente de egresar.</div>'}
   </div>`;
 }
 function vYCfg() {
@@ -5126,7 +5128,7 @@ function vYCfg() {
         <label class="stack" style="gap:2px;flex:1;min-width:200px"><span class="lbl">Nota (opcional)</span><input type="text" id="yxN" data-yf="xn" value="${esc(yF('xn'))}" placeholder="Ej.: artículo ficticio"></label>
         <button class="btn pri" type="submit">Agregar</button>
       </form>
-      ${o.excl.length ? `<div class="tablebox"><table><thead><tr><th>Código</th><th>Descripción</th><th>Nota</th><th></th></tr></thead><tbody>${[...o.excl].sort((a, b) => yCmp(a.c, b.c)).map(x => `<tr><td class="mono"><b>${esc(x.c)}</b></td><td class="desc">${esc(x.d || yDesc(x.c) || '—')}</td><td>${esc(x.n || '')}</td><td><button class="btn xs" data-act="yExclDel" data-c="${esc(x.c)}" title="Volver a mostrarlo">✕</button></td></tr>`).join('')}</tbody></table></div>` : '<span class="small muted">No hay ninguno cargado.</span>'}
+      ${o.excl.length ? `<div class="tablebox"><table><thead><tr><th>Código</th><th>Descripción</th><th>Nota</th><th></th></tr></thead><tbody>${[...o.excl].sort((a, b) => yCmpC(a.c, b.c)).map(x => `<tr><td class="mono"><b>${esc(x.c)}</b></td><td class="desc">${esc(x.d || yDesc(x.c) || '—')}</td><td>${esc(x.n || '')}</td><td><button class="btn xs" data-act="yExclDel" data-c="${esc(x.c)}" title="Volver a mostrarlo">✕</button></td></tr>`).join('')}</tbody></table></div>` : '<span class="small muted">No hay ninguno cargado.</span>'}
     </div>
     <div class="panel stack" style="gap:8px"><h3 style="margin:0">PDF por chofer</h3>
       <label class="row" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="radio" name="yRep" style="margin-top:4px" data-act="yReparto" value="0" ${o.porReparto ? '' : 'checked'}> <span><b>Unificado por viaje</b>: una grilla por chofer y viaje (columna VIAJE), con todos sus repartos juntos</span></label>
@@ -5184,7 +5186,7 @@ function yPdfArticulos(tipo, grupos) {
     }
     // Detalle de lo que falta egresar de estos artículos, con su observación
     if (hayPend) {
-      const cods = new Set(L.map(l => l.c)), PD = yOpc().pend.filter(p => cods.has(p.c)).sort((a, b) => yCmp(a.c, b.c));
+      const cods = new Set(L.map(l => l.c)), PD = yOpc().pend.filter(p => cods.has(p.c)).sort((a, b) => yCmpC(a.c, b.c));
       if (y + lh * 3 + 20 > P.H - 30) pagina(true);
       y += 14; P.text(Mg, y + fs + 1, 'Falta egresar (pendiente de darle egreso)', fs + 1, true, 'l', cfg.cTit); y += lh + 6;
       for (const p of PD) {
@@ -5250,7 +5252,7 @@ function yPdfChofer(L, nombre) {
   if (!grupos.length) P.text(Mg, y + fs, S.files.fya ? 'Los artículos con diferencia no tienen ventas en el archivo de facturación cargado.' : 'Falta cargar el archivo de Facturación Yasukawa del día.', fs, false, 'l', gris);
   for (const g of grupos) {
     lugar(lh * 5); cab(g);
-    for (const code of [...g.arts.keys()].sort(yCmp)) {
+    for (const code of [...g.arts.keys()].sort(yCmpC)) {
       const l = D.get(code), r = g.arts.get(code), h = lh + 4;
       if (lugar(h)) cab(g, true);
       const hl = [l.dif, l.fin].some(v => { const d = Math.abs(v); return d > 0 && [r.f, r.n, r.f - r.n].some(q => Math.abs(Math.abs(q) - d) <= d * tol / 100); });
