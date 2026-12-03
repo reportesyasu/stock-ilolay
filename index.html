@@ -338,7 +338,7 @@ dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;font-family:var(--f-mono)}
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb160';
+window.__VERSION = 'sb161';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -361,7 +361,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb160</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb161</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -6139,12 +6139,28 @@ document.addEventListener('toggle', e => {
   try { localStorage.setItem('opAbiertas', JSON.stringify([...OP_AB])); } catch { }
 }, true);
 // Grilla de Administración: de Unidades se pasa a Cajas del artículo siguiente (no al principio de la página)
+// Pone el foco en un campo de la grilla y lo vuelve a poner si un redibujado (guardar, actualización) lo deja sin foco
+function cntFoco(id) {
+  const ir = forzar => {
+    const a = document.activeElement;
+    if (!forzar && a && a !== document.body && a.id !== id) return; // ya se fue a otro lado a propósito
+    const el = document.getElementById(id) || document.querySelector('input[data-act="cnt"][data-k="cj"]');
+    if (!el || el === a) return;
+    el.focus(); try { el.select(); } catch { } el.scrollIntoView({ block: 'nearest' });
+  };
+  setTimeout(() => ir(true), 0); setTimeout(() => ir(false), 90); setTimeout(() => ir(false), 350);
+}
 function cntSiguiente(t, dir) {
-  const L = [...document.querySelectorAll(`input[data-act="cnt"][data-k="${dir > 0 ? 'cj' : 'un'}"]`)];
-  const yo = document.getElementById(`a-${dir > 0 ? 'cj' : 'un'}-` + t.dataset.c), i = L.indexOf(yo), sig = L[i + dir];
+  const c = t.dataset.c;
+  const L = [...document.querySelectorAll(`input[data-act="cnt"][data-k="${dir > 0 ? 'cj' : 'un'}"]`)].filter(x => x.offsetParent !== null);
+  const yo = document.getElementById(`a-${dir > 0 ? 'cj' : 'un'}-` + c), i = L.indexOf(yo), sig = i >= 0 ? L[i + dir] : null;
+  // En la última fila (o la primera, yendo para atrás) no hay a dónde ir: se queda en el mismo campo, sin salir de la grilla
+  const id = sig?.id || t.id;
   // primero se sale del campo (eso guarda y redibuja la grilla) y después se pone el foco en el campo siguiente ya redibujado
-  const id = sig?.id; t.blur();
-  if (id) setTimeout(() => { const el = document.getElementById(id); if (el) { el.focus(); try { el.select(); } catch { } el.scrollIntoView({ block: 'nearest' }); } }, 0);
+  if (CNT_BORR[c]) CNT_PEND[c] = true;
+  t.blur();
+  setTimeout(() => { if (CNT_PEND[c]) guardarCnt(c); }, 0);
+  cntFoco(id);
 }
 document.addEventListener('keydown', e => {
   const t = e.target;
@@ -6160,9 +6176,17 @@ document.addEventListener('keydown', e => {
     cntSiguiente(t, 1);
     return;
   }
-  if (e.key === 'Tab' && t.dataset?.act === 'cnt') {
-    if (!e.shiftKey && t.dataset.k === 'un') { e.preventDefault(); cntSiguiente(t, 1); return; }
-    if (e.shiftKey && t.dataset.k === 'cj') { e.preventDefault(); cntSiguiente(t, -1); return; }
+  // Grilla de Administración: el tabulador nunca sale de la grilla. De Cajas va a Unidades del mismo artículo;
+  // de Unidades, a Cajas de la siguiente fila visible (con Mayúsculas, al revés).
+  if (e.key === 'Tab' && t.dataset?.act === 'cnt' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    e.preventDefault();
+    const c = t.dataset.c, cj = t.dataset.k === 'cj';
+    if (cj === !e.shiftKey) {
+      if (cj && CNT_BORR[c]) CNT_PEND[c] = true; // lo escrito en Cajas se guarda al salir de Unidades
+      const otro = document.getElementById(`a-${cj ? 'un' : 'cj'}-` + c);
+      if (otro) { otro.focus(); try { otro.select(); } catch { } } else cntSiguiente(t, cj ? 1 : -1);
+    } else cntSiguiente(t, cj ? -1 : 1);
+    return;
   }
   if (e.key === 'Escape' && S.ui.det) { S.ui.det = null; $('#sheet').innerHTML = ''; }
   if (e.key === 'Escape' && $('#scanner')) cerrarEscaner('tecla Escape');
@@ -6180,7 +6204,7 @@ document.addEventListener('keydown', e => {
     if (t.dataset.k === 'acj') document.getElementById('d-aun-' + t.dataset.c)?.focus();
     else sumarDeposito(t.dataset.c);
   }
-  if (t.dataset?.act === 'cnt') { e.preventDefault(); if (t.dataset.k === 'cj') $('#a-un-' + CSS.escape(t.dataset.c))?.focus(); else cntSiguiente(t, 1); }
+  if (t.dataset?.act === 'cnt') { e.preventDefault(); if (t.dataset.k === 'cj') { if (CNT_BORR[t.dataset.c]) CNT_PEND[t.dataset.c] = true; const u = $('#a-un-' + CSS.escape(t.dataset.c)); if (u) { u.focus(); try { u.select(); } catch { } } else cntSiguiente(t, 1); } else cntSiguiente(t, 1); }
   if (t.dataset?.act === 'ddet') {
     e.preventDefault();
     const c = t.dataset.c, campos = [...document.querySelectorAll(`#card-${CSS.escape(c)} input[data-act="ddet"]`)], i = campos.indexOf(t);
