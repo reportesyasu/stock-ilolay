@@ -338,7 +338,7 @@ dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;font-family:var(--f-mono)}
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb163';
+window.__VERSION = 'sb164';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -361,7 +361,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb163</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb164</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -5131,8 +5131,8 @@ function vYCfg() {
       ${o.excl.length ? `<div class="tablebox"><table><thead><tr><th>Código</th><th>Descripción</th><th>Nota</th><th></th></tr></thead><tbody>${[...o.excl].sort((a, b) => yCmpC(a.c, b.c)).map(x => `<tr><td class="mono"><b>${esc(x.c)}</b></td><td class="desc">${esc(x.d || yDesc(x.c) || '—')}</td><td>${esc(x.n || '')}</td><td><button class="btn xs" data-act="yExclDel" data-c="${esc(x.c)}" title="Volver a mostrarlo">✕</button></td></tr>`).join('')}</tbody></table></div>` : '<span class="small muted">No hay ninguno cargado.</span>'}
     </div>
     <div class="panel stack" style="gap:8px"><h3 style="margin:0">PDF por chofer</h3>
-      <label class="row" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="radio" name="yRep" style="margin-top:4px" data-act="yReparto" value="0" ${o.porReparto ? '' : 'checked'}> <span><b>Unificado por viaje</b>: una grilla por chofer y viaje (columna VIAJE), con todos sus repartos juntos</span></label>
-      <label class="row" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="radio" name="yRep" style="margin-top:4px" data-act="yReparto" value="1" ${o.porReparto ? 'checked' : ''}> <span><b>Desglosado por viaje y reparto</b>: una grilla por cada reparto de cada viaje (columnas VIAJE y REPARTO)</span></label>
+      <label class="row" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="radio" name="yRep" style="margin-top:4px" data-act="yReparto" value="0" ${o.porReparto ? '' : 'checked'}> <span><b>Unificado por viaje</b>: cada chofer con sus viajes agrupados debajo (todos los repartos del viaje juntos)</span></label>
+      <label class="row" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="radio" name="yRep" style="margin-top:4px" data-act="yReparto" value="1" ${o.porReparto ? 'checked' : ''}> <span><b>Por chofer y reparto</b>: cada chofer con todos sus repartos agrupados debajo, uno tras otro</span></label>
       <span class="small muted">Letra, títulos y colores: los mismos del "PDF por chofer y proveedor" de Ilolay (Configuración → PDF).</span></div>
   </div>`;
 }
@@ -5207,7 +5207,7 @@ function yPdfChofer(L, nombre) {
   const pagina = () => {
     P.nueva(); y = 24 + ft;
     P.text(Mg, y, cortar('Yasukawa · Diferencias por chofer · ' + diaSem(hoyISO()) + ' ' + dmy(hoyISO()), ancho, ft, true), ft, true, 'l', cfg.cTit); y += Math.round(ft * 0.95);
-    P.text(Mg, y, cortar(nombre + ' · ' + (porRep ? 'desglosado por viaje y reparto' : 'unificado por viaje') + ' · generado por ' + (S.me?.name || 'Administración') + ' el ' + t.toLocaleString('es-AR') + ' · ' + (S.files.fya?.name || 'sin archivo de facturación'), ancho, chico), chico, false, 'l', gris); y += Math.round(fs * 1.2);
+    P.text(Mg, y, cortar(nombre + ' · ' + (porRep ? 'por chofer y reparto' : 'por chofer y viaje') + ' · generado por ' + (S.me?.name || 'Administración') + ' el ' + t.toLocaleString('es-AR') + ' · ' + (S.files.fya?.name || 'sin archivo de facturación'), ancho, chico), chico, false, 'l', gris); y += Math.round(fs * 1.2);
     P.text(Mg, y, cortar('FAC: unidades facturadas · NC: notas de crédito (vuelven al stock). En amarillo: lo que coincide (±' + fmt(tol) + ' %) con la diferencia del artículo.', ancho, chico), chico, false, 'l', gris); y += 10;
   };
   const lugar = h => { if (y + h > P.H - 30) { pagina(); return true; } return false; };
@@ -5240,11 +5240,12 @@ function yPdfChofer(L, nombre) {
     // Despacho depósito: se detalla a qué cliente fue cada artículo (en los demás choferes no)
     if (/despacho/i.test(ch) && (x.cli || x.nc)) { const kc = [x.nc, x.cli].filter(Boolean).join(' - '), rc = r.cli.get(kc) || { f: 0, n: 0 }; rc.n += Number(x.cred) || 0; rc.f += x.q + (Number(x.cred) || 0); r.cli.set(kc, rc); }
   }
-  const grupos = [...G.values()].sort((a, b) => (/despacho/i.test(a.ch) ? 1 : 0) - (/despacho/i.test(b.ch) ? 1 : 0) || yCmp(a.ch, b.ch) || yCmp(a.viaje, b.viaje) || yCmp(a.rep, b.rep));
+  const grupos = [...G.values()].sort((a, b) => (/despacho/i.test(a.ch) ? 1 : 0) - (/despacho/i.test(b.ch) ? 1 : 0) || yCmp(a.ch, b.ch) || (porRep ? yCmp(a.rep, b.rep) || yCmp(a.viaje, b.viaje) : yCmp(a.viaje, b.viaje)));
   const W = { c: 68, f: 60, n: 60 }; W.d = ancho - W.c - W.f - W.n;
   const X = { c: Mg }; X.d = X.c + W.c; X.f = X.d + W.d; X.n = X.f + W.f;
   const cab = (g, cont) => {
-    const tit = g.ch + (g.viaje ? ' · Viaje ' + g.viaje : ' · sin viaje') + (porRep ? (g.rep ? ' · Reparto ' + g.rep : ' · sin reparto') : '') + (cont ? ' (continuación)' : '');
+    // El chofer va una sola vez, en su franja; debajo, sus repartos (o viajes) uno tras otro
+    const tit = (cont ? g.ch + ' · ' : '') + (porRep ? (g.rep ? 'Reparto ' + g.rep : 'Sin reparto') + (g.viaje ? ' · Viaje ' + g.viaje : '') : (g.viaje ? 'Viaje ' + g.viaje : 'Sin viaje')) + (cont ? ' (continuación)' : '');
     P.rect(Mg, y, ancho, lh + 6, '#dde7f0'); P.text(Mg + pad, y + lh + 1, cortar(tit, ancho - 2 * pad - 160, fs + 1.5, true), fs + 1.5, true, 'l', cfg.cTit);
     if (!porRep && g.reps.size) P.text(Mg + ancho - pad, y + lh + 1, cortar('Repartos: ' + [...g.reps].sort(yCmp).join(', '), 155, fs - 1, false), fs - 1, false, 'r', gris);
     y += lh + 6; P.rect(Mg, y, ancho, lh + 2, cfg.cHead);
@@ -5252,8 +5253,16 @@ function yPdfChofer(L, nombre) {
     P.text(X.c + pad, hy, 'COD', hs, true, 'l', '#333333'); P.text(X.d + pad, hy, 'DESCRIPCIÓN', hs, true, 'l', '#333333'); P.text(X.f + W.f - pad, hy, 'FAC', hs, true, 'r', '#333333'); P.text(X.n + W.n - pad, hy, 'NC', hs, true, 'r', '#333333'); y += lh + 2;
   };
   if (!grupos.length) P.text(Mg, y + fs, S.files.fya ? 'Los artículos con diferencia no tienen ventas en el archivo de facturación cargado.' : 'Falta cargar el archivo de Facturación Yasukawa del día.', fs, false, 'l', gris);
+  let chAnt = null;
   for (const g of grupos) {
-    lugar(lh * 5); cab(g);
+    if (g.ch !== chAnt) {
+      chAnt = g.ch; const n = grupos.filter(x => x.ch === g.ch).length;
+      lugar(lh * 7 + 14); y += 4;
+      P.rect(Mg, y, ancho, lh + 9, cfg.cTit); P.text(Mg + pad, y + lh + 3, cortar(g.ch, ancho - 2 * pad - 110, fs + 3, true), fs + 3, true, 'l', '#ffffff');
+      P.text(Mg + ancho - pad, y + lh + 2, n + (porRep ? (n === 1 ? ' reparto' : ' repartos') : (n === 1 ? ' viaje' : ' viajes')), fs - 1, false, 'r', '#ffffff');
+      y += lh + 9 + 3;
+    } else lugar(lh * 5);
+    cab(g);
     for (const code of [...g.arts.keys()].sort(yCmpC)) {
       const l = D.get(code), r = g.arts.get(code), h = lh + 4;
       if (lugar(h)) cab(g, true);
@@ -5273,7 +5282,7 @@ function yPdfChofer(L, nombre) {
       }
       if (cfg.sep !== false) P.line(Mg, y, Mg + ancho, y, cS, gS);
     }
-    y += 12;
+    y += 6;
   }
   const sinV = L.filter(l => !conVenta.has(l.c));
   if (grupos.length && sinV.length) {
@@ -5354,7 +5363,7 @@ document.addEventListener('change', async e => {
   if (a === 'yPdfTipo') { if (S.ui.yPdf) S.ui.yPdf.tipo = t.value; }
   else if (a === 'yPdfSep') { if (S.ui.yPdf) S.ui.yPdf.sep = t.value === '1'; }
   else if (a === 'yPendSel') { const sel = S.ui.ySel ||= new Set(); if (t.checked) sel.add(t.dataset.id); else sel.delete(t.dataset.id); S.ui.yEgrConf = false; render(); }
-  else if (a === 'yReparto') await yGuardar({ porReparto: t.value === '1' }, t.value === '1' ? 'PDF por chofer: desglosado por viaje y reparto.' : 'PDF por chofer: unificado por viaje.');
+  else if (a === 'yReparto') await yGuardar({ porReparto: t.value === '1' }, t.value === '1' ? 'PDF por chofer: por chofer y reparto.' : 'PDF por chofer: unificado por viaje.');
   else if (a === 'yProvEd') {
     const i = Number(t.dataset.i), k = t.dataset.k, provs = yOpc().provs.map(p => ({ ...p })); if (!provs[i]) return;
     const val = k === 'p' ? yPrefijos({ p: t.value }).join(', ') : t.value.trim();
