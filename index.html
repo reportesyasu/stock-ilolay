@@ -338,7 +338,7 @@ dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;font-family:var(--f-mono)}
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb164';
+window.__VERSION = 'sb165';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -361,7 +361,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb164</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb165</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -531,7 +531,7 @@ const Core = (() => {
         return { kind: 'yasu', h: i, col: {
           cod: hdr.indexOf('COD_FAB'), desc: findCol(hdr, ['ARTICULO']), stk: hdr.indexOf('STK'), peso: findCol(hdr, ['PESO']),
           cap: findCol(hdr, ['CAP']), precio: findCol(hdr, ['IMP_CPRA']), ean: findCol(hdr, ['CODBAR']),
-          tipo: findCol(hdr, ['TIPO']), estado: findCol(hdr, ['ESTADO'])
+          tipo: findCol(hdr, ['TIPO']), estado: findCol(hdr, ['ESTADO']), marca: findCol(hdr, ['MARCA'])
         } };
       }
       const mat = findCol(hdr, ['MATERIAL']);
@@ -569,12 +569,15 @@ const Core = (() => {
   }
   function buildYasu(rows, info, prefijo) {
     const pre = U(prefijo ?? '21/');
-    const by = {}; let n = 0, total = 0;
+    const by = {}, todo = []; let n = 0, total = 0;
     const c = info.col;
     for (let i = info.h + 1; i < rows.length; i++) {
       const r = rows[i]; const raw = U(clean(r[c.cod]).replace(/^'+/, ''));
       if (!raw) continue;
       total++;
+      // Todos los artículos (de cualquier proveedor), con el código completo: para la existencia de Yasukawa
+      todo.push({ c: raw.replace(/\s+/g, ''), d: c.desc >= 0 ? clean(r[c.desc]).replace(/^'+/, '') : '', stk: num(r[c.stk]), cap: c.cap >= 0 ? num(r[c.cap]) : 0,
+        marca: c.marca >= 0 ? clean(r[c.marca]).replace(/^'+/, '') : '', tipo: c.tipo >= 0 ? clean(r[c.tipo]).replace(/^'+/, '') : '' });
       if (pre && !raw.startsWith(pre)) continue;
       const k = code(raw.slice(pre.length));
       by[k] = {
@@ -585,7 +588,7 @@ const Core = (() => {
       };
       n++;
     }
-    return { by, n, total };
+    return { by, n, total, todo };
   }
   /* ---- Movimientos del día ---- */
   function fISO(v) {
@@ -1860,7 +1863,7 @@ function restoreFocus(k) {
 }
 function renderTop() {
   { const md = $('#modo'); if (md) { md.hidden = !S.admin; md.innerHTML = [['ilo', 'Ilolay'], ['yasu', 'Yasukawa']].map(([k, n]) => `<button data-act="yModo" data-v="${k}" aria-pressed="${(S.ui.modo || 'ilo') === k}">${n}</button>`).join(''); } }
-  const tabs = yEs() ? [['yDif', 'Diferencias'], ['yPend', 'Falta egresar' + (yOpc().pend.length ? ' (' + yOpc().pend.length + ')' : '')], ['yCfg', 'Configuración']] : S.admin
+  const tabs = yEs() ? [['yDif', 'Diferencias'], ['yExist', 'Stock total'], ['yPend', 'Falta egresar' + (yOpc().pend.length ? ' (' + yOpc().pend.length + ')' : '')], ['yCfg', 'Configuración']] : S.admin
     ? [['hoy', 'Administración'], ['contar', 'Depósito'], ['ajustes', 'Ajustes'], ['notas', 'Notas de pedido'], ['quesos', 'Quesos'], ['pedido', 'Pedido a Ilolay'], ['correos', 'Correos'], ['maestro', 'Artículos'], ['historial', 'Historial'], ['opciones', 'Configuración']]
     : [['contar', 'Depósito'], ['pedido', 'Pedido a Ilolay']];
   $('#tabs').hidden = false;
@@ -5037,6 +5040,7 @@ const yNumTxt = n => (n === null || n === undefined) ? '' : fmt(n);
 function vYasu(t) {
   if (t === 'yPend') return vYPend();
   if (t === 'yCfg') return vYCfg();
+  if (t === 'yExist') return vYExist();
   return vYDif();
 }
 function vYDif() {
@@ -5087,6 +5091,67 @@ function vYDif() {
     ${yOcultos() ? `<span class="small muted"><b>${yOcultos()}</b> artículo${yOcultos() === 1 ? '' : 's'} de lo pegado no se muestra${yOcultos() === 1 ? '' : 'n'} porque está${yOcultos() === 1 ? '' : 'n'} en "Artículos que no salen". <button class="btn xs" data-act="tab" data-v="yCfg">Ver la lista</button></span>` : ''}
     <span class="small muted">La lista queda en esta PC hasta mañana o hasta que la vacíes. "Falta egresar" suma lo cargado en esa pestaña: compensa el faltante hasta que le des egreso.</span>` : `<div class="panel empty">${yOcultos() ? 'Todos los artículos pegados están en "Artículos que no salen".' : 'Todavía no hay artículos: pegá el texto arriba y tocá <b>Leer el texto</b>.'}</div>`}
   </div>`;
+}
+/* ---------- Stock total (Existencia Yasukawa) ----------
+   Cruza la grilla de artículos de Yasukawa (archivo de la carpeta) con el stock de Ilolay:
+   · artículos de Ilolay: lo contado en el último cierre de stock de Ilolay (lo que hay físicamente en el depósito)
+   · los demás: el stock de la grilla de artículos de Yasukawa
+   Solo lo que tiene stock; ordenado por proveedor, marca y código. */
+function yExistencia() {
+  const pre = String(opt('prefijo') || '21/').toUpperCase(), fy = S.files.yasu, todo = fy?.data.todo || null;
+  const cie = S.cierre ? { fecha: S.cierre.fecha || S.dia, by: Object.fromEntries((S.cierre.lineas || []).map(l => [l.c, l.cont])) }
+    : S.anteriorFecha && S.anterior && Object.keys(S.anterior).length ? { fecha: S.anteriorFecha, by: Object.fromEntries(Object.entries(S.anterior).map(([c, a]) => [c, a.cont])) } : null;
+  const info = new Map((todo || []).map(a => [a.c, a]));
+  const F = []; let neg = 0, sinContar = 0;
+  const poner = (c, d, marca, u, cap, ilo, queso) => {
+    if (yOculto(c)) return;
+    if (u < 0) { neg++; return; }
+    if (!(u > 0)) return;
+    const sp = queso || !(cap > 1) ? { cj: 0, un: u } : Core.split(u, cap);
+    F.push({ c, d, marca: marca || 'Sin marca', prov: yProvDe(c), u, cj: sp.cj, un: sp.un, cap: queso ? 0 : cap, ilo, queso });
+  };
+  for (const a of todo || []) { if (pre && a.c.startsWith(pre)) continue; if (/^COMBO$/i.test(a.tipo)) continue; poner(a.c, a.d, a.marca, yR2(a.stk), a.cap, false, false); }
+  if (cie) for (const [c, cont] of Object.entries(cie.by)) {
+    const m = S.maestro[c]; if (m?.baja) continue;
+    if (cont === null || cont === undefined) { sinContar++; continue; }
+    const full = pre + c, a = info.get(full);
+    poner(full, m?.d || a?.d || '', a?.marca || 'ILOLAY', yR2(cont), Number(m?.u) || a?.cap || 0, true, !!m?.q);
+  }
+  F.sort((a, b) => (a.prov === 'Sin proveedor' ? 1 : 0) - (b.prov === 'Sin proveedor' ? 1 : 0) || yCmp(a.prov, b.prov) || yCmp(a.marca, b.marca) || yCmpC(a.c, b.c));
+  return { F, cie, fy, sinGrilla: !todo, neg, sinContar, pre };
+}
+const yExCant = f => f.queso ? fmt(f.u) + ' hormas' : (f.cj ? fmt(f.cj) + ' cj' : '') + (f.cj && f.un ? ' + ' : '') + (f.un || !f.cj ? fmt(f.un) + ' u' : '');
+function yExGrupos(F) { const G = []; for (const f of F) { const k = f.prov + ' · ' + f.marca; let g = G[G.length - 1]; if (!g || g.t !== k) G.push(g = { t: k, prov: f.prov, filas: [] }); g.filas.push(f); } return G; }
+function vYExist() {
+  const E = yExistencia(), provs = yProvsDe(E.F);
+  if (S.ui.yProvE && !provs.includes(S.ui.yProvE)) S.ui.yProvE = '';
+  const sel = S.ui.yProvE || '', F = E.F.filter(f => !sel || f.prov === sel), G = yExGrupos(F);
+  return `<div class="stack">
+    <div><h2>Yasukawa · Stock total</h2><div class="small muted">Existencia de todo el depósito: los artículos de Ilolay (${esc(E.pre)}) salen con <b>lo contado en el último cierre de stock de Ilolay</b>; los demás, con el stock de la <b>grilla de artículos de Yasukawa</b> (el archivo que se lee de la carpeta). Solo lo que tiene stock, por proveedor, marca y código.</div></div>
+    ${E.sinGrilla ? `<div class="banner warn"><span class="grow">${E.fy ? 'La grilla de artículos de Yasukawa se leyó con una versión anterior: volvé a cargar la carpeta (en Ilolay → Administración) para traer todos los artículos.' : 'Falta la grilla de artículos de Yasukawa: cargá la carpeta en Ilolay → Administración. Mientras tanto solo salen los artículos de Ilolay.'}</span></div>` : ''}
+    ${!E.cie ? '<div class="banner warn"><span class="grow">Todavía no hay ningún cierre de stock de Ilolay: los artículos de Ilolay no salen.</span></div>' : ''}
+    <div class="panel stack">
+      <div class="row" style="gap:18px">
+        <span><span class="lbl">Grilla Yasukawa</span> <b>${E.fy && !E.sinGrilla ? esc(E.fy.export || E.fy.name) : '—'}</b></span>
+        <span><span class="lbl">Cierre Ilolay</span> <b>${E.cie ? diaSem(E.cie.fecha) + ' ' + dm(E.cie.fecha) : '—'}</b></span>
+        <span><span class="lbl">Artículos con stock</span> <b>${F.length}</b></span>
+      </div>
+      <div class="row">
+        <label class="row" style="gap:6px"><span class="lbl">Proveedor</span><select data-act="yProvE"><option value="">Todos</option>${provs.map(p => `<option ${p === sel ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>
+        <button class="btn pri" data-act="yExPdf" ${F.length ? '' : 'disabled'}>PDF Existencia Yasukawa</button>
+      </div>
+      ${E.neg || E.sinContar ? `<div class="small muted">No se incluyen: ${[E.neg ? E.neg + (E.neg === 1 ? ' artículo con stock negativo' : ' artículos con stock negativo') : '', E.sinContar ? E.sinContar + (E.sinContar === 1 ? ' artículo de Ilolay que no se contó' : ' artículos de Ilolay que no se contaron') + ' en ese cierre' : ''].filter(Boolean).join(' · ')}.</div>` : ''}
+    </div>
+    ${F.length ? `<div class="panel"><div class="tablebox"><table><thead><tr><th>Código</th><th>Descripción</th><th class="n">Cajas</th><th class="n">Unidades</th><th class="n">Total (u)</th></tr></thead><tbody>${G.map(g => `<tr><td colspan="5" style="background:#dde7f0"><b>${esc(g.t)}</b> <span class="small muted">· ${g.filas.length}</span></td></tr>` + g.filas.map(f => `<tr><td class="mono"><b>${esc(f.c)}</b></td><td>${esc(f.d)}</td><td class="n">${f.cj ? fmt(f.cj) : ''}</td><td class="n">${f.un || !f.cj ? fmt(f.un) + (f.queso ? ' hormas' : '') : ''}</td><td class="n muted">${fmt(f.u)}</td></tr>`).join('')).join('')}</tbody></table></div></div>` : '<div class="panel empty">No hay artículos con stock para mostrar.</div>'}
+  </div>`;
+}
+function yPdfExistencia(F, E, sel) {
+  const t = new Date();
+  const cols = [{ n: 'CÓDIGO', a: 'l', b: true }, { n: 'DESCRIPCIÓN', a: 'l', flex: true }, { n: 'CAJAS', a: 'r', b: true }, { n: 'UNIDADES', a: 'r', b: true }, { n: 'U x CAJA', a: 'r' }];
+  const grupos = yExGrupos(F).map(g => ({ t: g.t + ' (' + g.filas.length + ')', filas: g.filas.map(f => [f.c, f.d, f.cj ? fmt(f.cj) : '', f.un || !f.cj ? fmt(f.un) + (f.queso ? ' hormas' : '') : '', f.cap > 1 ? fmt(f.cap) : '']) }));
+  return pdfTabla({ apaisado: false, titulo: 'Existencia Yasukawa · ' + diaSem(hoyISO()) + ' ' + dmy(hoyISO()) + (sel ? ' · ' + sel : ''),
+    sub: 'Ilolay: contado al cierre del ' + (E.cie ? dmy(E.cie.fecha) : '—') + ' · Resto: grilla de artículos de Yasukawa' + (E.fy?.export ? ' del ' + E.fy.export : '') + ' · ' + F.length + ' artículos con stock · generado ' + t.toLocaleString('es-AR'),
+    cols, grupos });
 }
 function vYPend() {
   const P = yOpc().pend, sel = S.ui.ySel ||= new Set();
@@ -5325,6 +5390,12 @@ document.addEventListener('click', async e => {
     case 'yQuitar': S.ui.yExclConf = null; yDifsPoner(yDifs().filter(l => l.c !== t.dataset.c)); render(); toast(t.dataset.c + ' quitado de la lista de hoy.'); break;
     case 'yExclAsk': S.ui.yExclConf = S.ui.yExclConf === t.dataset.c ? null : t.dataset.c; S.ui.yPdf = null; render(); break;
     case 'yExclNo': S.ui.yExclConf = null; render(); break;
+    case 'yExPdf': {
+      const E = yExistencia(), sel = S.ui.yProvE || '', F = E.F.filter(f => !sel || f.prov === sel); if (!F.length) { toast('No hay artículos con stock.'); break; }
+      try { const r = yPdfExistencia(F, E, sel); descargar('Existencia Yasukawa ' + hoyISO() + (sel ? ' ' + sel : '') + '.pdf', r.blob); toast('PDF descargado (' + F.length + ' artículos).'); }
+      catch (e) { toast('No se pudo armar el PDF: ' + e.message); }
+      break;
+    }
     case 'yPdfAsk': S.ui.yPdf = S.ui.yPdf ? null : { tipo: S.ui.yTipo || 'ciego', sep: false }; render(); break;
     case 'yPdfNo': S.ui.yPdf = null; render(); break;
     case 'yPdfOk': {
@@ -5363,6 +5434,7 @@ document.addEventListener('change', async e => {
   if (a === 'yPdfTipo') { if (S.ui.yPdf) S.ui.yPdf.tipo = t.value; }
   else if (a === 'yPdfSep') { if (S.ui.yPdf) S.ui.yPdf.sep = t.value === '1'; }
   else if (a === 'yPendSel') { const sel = S.ui.ySel ||= new Set(); if (t.checked) sel.add(t.dataset.id); else sel.delete(t.dataset.id); S.ui.yEgrConf = false; render(); }
+  else if (a === 'yProvE') { S.ui.yProvE = t.value; render(); }
   else if (a === 'yReparto') await yGuardar({ porReparto: t.value === '1' }, t.value === '1' ? 'PDF por chofer: por chofer y reparto.' : 'PDF por chofer: unificado por viaje.');
   else if (a === 'yProvEd') {
     const i = Number(t.dataset.i), k = t.dataset.k, provs = yOpc().provs.map(p => ({ ...p })); if (!provs[i]) return;
