@@ -338,7 +338,7 @@ dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;font-family:var(--f-mono)}
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb167';
+window.__VERSION = 'sb168';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -361,7 +361,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb167</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb168</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -5127,11 +5127,12 @@ function yExGrupos(F) { const G = []; for (const f of F) { const k = f.prov + ' 
 function vYExist() {
   const E = yExistencia(), provs = yProvsDe(E.F);
   if (S.ui.yProvE && !provs.includes(S.ui.yProvE)) S.ui.yProvE = '';
-  const sel = S.ui.yProvE || '', F = E.F.filter(f => !sel || f.prov === sel), G = yExGrupos(F);
+  const sel = S.ui.yProvE || '', F = E.F.filter(f => !sel || f.prov === sel), G = yExGrupos(F), nSinP = E.F.filter(f => f.prov === 'Sin proveedor').length, nPdf = F.filter(f => f.prov !== 'Sin proveedor').length;
   return `<div class="stack">
     <div><h2>Yasukawa · Stock total</h2><div class="small muted">Existencia de todo el depósito: los artículos de Ilolay (${esc(E.pre)}) salen con <b>lo contado en el último cierre de stock de Ilolay</b>; los demás, con el stock de la <b>grilla de artículos de Yasukawa</b> (el archivo que se lee de la carpeta). Solo lo que tiene stock, por proveedor, marca y código.</div></div>
     ${E.sinGrilla ? `<div class="banner warn"><span class="grow">${E.fy ? 'La grilla de artículos de Yasukawa se leyó con una versión anterior: volvé a cargar la carpeta (en Ilolay → Administración) para traer todos los artículos.' : 'Falta la grilla de artículos de Yasukawa: cargá la carpeta en Ilolay → Administración. Mientras tanto solo salen los artículos de Ilolay.'}</span></div>` : ''}
     ${!E.cie ? '<div class="banner warn"><span class="grow">Todavía no hay ningún cierre de stock de Ilolay: los artículos de Ilolay no salen.</span></div>' : ''}
+    ${nSinP ? `<div class="banner warn"><span class="grow"><b>${nSinP} ${nSinP === 1 ? 'artículo con stock no tiene' : 'artículos con stock no tienen'} proveedor</b> y no ${nSinP === 1 ? 'sale' : 'salen'} en el PDF. ${nSinP === 1 ? 'Está' : 'Están'} al final de esta lista, en "Sin proveedor"; para que ${nSinP === 1 ? 'salga' : 'salgan'}, cargá el prefijo en Configuración.</span><button class="btn sm" data-act="tab" data-v="yCfg">Configuración</button></div>` : ''}
     <div class="panel stack">
       <div class="row" style="gap:18px">
         <span><span class="lbl">Grilla Yasukawa</span> <b>${E.fy && !E.sinGrilla ? esc(E.fy.export || E.fy.name) : '—'}</b></span>
@@ -5140,7 +5141,7 @@ function vYExist() {
       </div>
       <div class="row">
         <label class="row" style="gap:6px"><span class="lbl">Proveedor</span><select data-act="yProvE"><option value="">Todos</option>${provs.map(p => `<option ${p === sel ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>
-        <button class="btn pri" data-act="yExPdf" ${F.length ? '' : 'disabled'}>PDF Existencia Yasukawa</button>
+        <button class="btn pri" data-act="yExPdf" ${nPdf ? '' : 'disabled'}>PDF Existencia Yasukawa</button>
       </div>
       ${E.neg || E.sinContar ? `<div class="small muted">No se incluyen: ${[E.neg ? E.neg + (E.neg === 1 ? ' artículo con stock negativo' : ' artículos con stock negativo') : '', E.sinContar ? E.sinContar + (E.sinContar === 1 ? ' artículo de Ilolay que no se contó' : ' artículos de Ilolay que no se contaron') + ' en ese cierre' : ''].filter(Boolean).join(' · ')}.</div>` : ''}
     </div>
@@ -5393,7 +5394,7 @@ document.addEventListener('click', async e => {
     case 'yExclAsk': S.ui.yExclConf = S.ui.yExclConf === t.dataset.c ? null : t.dataset.c; S.ui.yPdf = null; render(); break;
     case 'yExclNo': S.ui.yExclConf = null; render(); break;
     case 'yExPdf': {
-      const E = yExistencia(), sel = S.ui.yProvE || '', F = E.F.filter(f => !sel || f.prov === sel); if (!F.length) { toast('No hay artículos con stock.'); break; }
+      const E = yExistencia(), sel = S.ui.yProvE || '', F = E.F.filter(f => (!sel || f.prov === sel) && f.prov !== 'Sin proveedor'); if (!F.length) { toast('No hay artículos con stock y proveedor para el PDF.'); break; }
       try { const r = yPdfExistencia(F, E, sel); descargar('Existencia Yasukawa ' + hoyISO() + (sel ? ' ' + sel : '') + '.pdf', r.blob); toast('PDF descargado (' + F.length + ' artículos).'); }
       catch (e) { toast('No se pudo armar el PDF: ' + e.message); }
       break;
