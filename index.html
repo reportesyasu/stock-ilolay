@@ -335,10 +335,16 @@ dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;font-family:var(--f-mono)}
 .vista button{border:0;background:none;padding:4px 10px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer}
 .vista button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 @media (prefers-reduced-motion:no-preference){.card,.btn{transition:border-color .15s,background .15s}}
+/* Conteo (Administración y Depósito): sin flechitas +/− en Cajas y Unidades; la cantidad se tipea siempre */
+input[data-act="cnt"], input[data-act="dcnt"], input[data-act="dsum"], input[data-act="ddet"] { -moz-appearance: textfield; appearance: textfield; }
+input[data-act="cnt"]::-webkit-outer-spin-button, input[data-act="cnt"]::-webkit-inner-spin-button,
+input[data-act="dcnt"]::-webkit-outer-spin-button, input[data-act="dcnt"]::-webkit-inner-spin-button,
+input[data-act="dsum"]::-webkit-outer-spin-button, input[data-act="dsum"]::-webkit-inner-spin-button,
+input[data-act="ddet"]::-webkit-outer-spin-button, input[data-act="ddet"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb168';
+window.__VERSION = 'sb169';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -361,7 +367,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb168</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb169</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -6379,6 +6385,11 @@ if (!CFG.url || !CFG.pin) pedirAcceso();
 window.S = S; window.API = API; window.guardarConteo = guardarConteo; window.fuentes = fuentes; window.enMarco = enMarco; window.refrescar = refrescar;
 Object.defineProperty(window, 'LINES', { get: () => LINES });
 
+
+/* Conteo: las flechas del teclado y la rueda del mouse tampoco suman ni restan (la cantidad se tipea) */
+const esCampoConteo = t => t?.tagName === 'INPUT' && ['cnt', 'dcnt', 'dsum', 'ddet'].includes(t.dataset?.act);
+document.addEventListener('keydown', e => { if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && esCampoConteo(e.target)) e.preventDefault(); }, true);
+document.addEventListener('wheel', e => { if (esCampoConteo(e.target) && document.activeElement === e.target) e.preventDefault(); }, { passive: false, capture: true });
 </script>
 </body>
 </html>
