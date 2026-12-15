@@ -344,7 +344,7 @@ input[data-act="ddet"]::-webkit-outer-spin-button, input[data-act="ddet"]::-webk
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb170';
+window.__VERSION = 'sb171';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -367,7 +367,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb170</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb171</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -1722,6 +1722,8 @@ function cmpArt(a, b) {
 const ordenPdfDif = cmpArt;
 // Grilla de Administración: lo escrito en Cajas espera a que se salga de Unidades para guardar
 const CNT_BORR = {}, CNT_PEND = {};
+// ¿El foco está en Cajas o Unidades de ese artículo? (mientras esté ahí, todavía se está cargando: no se guarda)
+const cntEnArticulo = c => { const id = document.activeElement?.id; return id === 'a-cj-' + c || id === 'a-un-' + c; };
 const cntBorrador = (c, k, def) => { const b = CNT_BORR[c]; return b && k in b ? b[k] : (def ?? ''); };
 async function guardarCnt(c) {
   delete CNT_PEND[c];
@@ -1739,8 +1741,9 @@ async function guardarCnt(c) {
 document.addEventListener('input', e => { const t = e.target; if (t.dataset?.act === 'cnt' && t.dataset.c) (CNT_BORR[t.dataset.c] ||= {})[t.dataset.k] = t.value; });
 // Si sale de Unidades sin cambiar nada pero había cajas cargadas, se guarda igual
 document.addEventListener('focusout', e => {
-  const t = e.target; if (t.dataset?.act !== 'cnt' || t.dataset.k !== 'un') return;
-  const c = t.dataset.c; setTimeout(() => { if (CNT_PEND[c] && document.activeElement?.id !== 'a-cj-' + c) guardarCnt(c); }, 0);
+  const t = e.target; if (t.dataset?.act !== 'cnt') return;
+  // Vale para Cajas y Unidades: solo se guarda cuando el foco salió del artículo (no cuando la grilla se redibuja y el foco vuelve al mismo casillero)
+  const c = t.dataset.c; setTimeout(() => { if (CNT_PEND[c] && !cntEnArticulo(c)) guardarCnt(c); }, 0);
 });
 function filtrar(lines) {
   const q = S.ui.q.trim().toUpperCase();
@@ -6224,7 +6227,7 @@ document.addEventListener('change', async e => {
     if (t.dataset.k === 'cj') {
       // De Cajas se pasa a Unidades: se guarda (y se recalcula la diferencia) recién al salir de Unidades
       CNT_PEND[c] = true;
-      setTimeout(() => { if (document.activeElement?.id !== 'a-un-' + c && CNT_PEND[c]) guardarCnt(c); }, 0);
+      setTimeout(() => { if (CNT_PEND[c] && !cntEnArticulo(c)) guardarCnt(c); }, 0);
     } else await guardarCnt(c);
   }
   if (a === 'motivo' && c) {
