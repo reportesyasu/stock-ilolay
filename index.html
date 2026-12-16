@@ -344,7 +344,7 @@ input[data-act="ddet"]::-webkit-outer-spin-button, input[data-act="ddet"]::-webk
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb171';
+window.__VERSION = 'sb172';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -367,7 +367,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb171</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb172</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -600,6 +600,8 @@ const Core = (() => {
   function fISO(v) {
     const p2 = n => String(n).padStart(2, '0');
     if (v instanceof Date && !isNaN(v)) { const d = new Date(v.getTime() + 12 * 3600e3); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+    // Fecha como número de serie de Excel (días desde 1900)
+    if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date(Math.round((v - 25569) * 86400e3)); return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()); }
     const s = clean(v).replace(/^'+/, '');
     let m = /^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})/.exec(s);
     if (m) return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + p2(m[2]) + '-' + p2(m[1]);
@@ -696,10 +698,13 @@ const Core = (() => {
     }
     return { filas, n };
   }
-  function buildVent(rows, info, prefijo) {
+  // dia: si viene (planilla completa con todo el historial), solo se toman los renglones de esa fecha
+  function buildVent(rows, info, prefijo, dia) {
     const c = info.col, filas = []; let n = 0;
     for (let i = info.h + 1; i < rows.length; i++) {
-      const r = rows[i]; if (!r || !clean(cel(r, c.cod))) continue; n++;
+      const r = rows[i]; if (!r || !clean(cel(r, c.cod))) continue;
+      if (dia && fISO(cel(r, c.f)) !== dia) continue;
+      n++;
       const cod = codPre(cel(r, c.cod), prefijo); if (!cod) continue;
       filas.push({ o: 'V', c: cod, comp: clean(cel(r, c.rem)), cli: clean(cel(r, c.cli)), ch: 'Ventana', f: fISO(cel(r, c.f)), q: num(cel(r, c.q)) });
     }
@@ -1383,6 +1388,10 @@ async function fileRows(file) {
   const isZip = u8[0] === 0x50 && u8[1] === 0x4b, isOle = u8[0] === 0xd0 && u8[1] === 0xcf;
   if (isZip || isOle) {
     const lib = await libroExcel(buf);
+    // Planilla de facturación de ventana completa (FACTURACION.xlsm): las ventas están en la hoja oculta "BASE DE DATOS".
+    // Se lee esa hoja directamente (las demás hojas del libro no son archivos del día) y se toma solo el día del stock.
+    const hBase = lib.SheetNames.find(n => /^\s*BASE\s+DE\s+DATOS\s*$/i.test(n));
+    if (hBase) { const rows = await lib.aoa(hBase) || [], info = Core.detect(rows); if (info.kind === 'vent') return { rows, info: { ...info, base: true } }; }
     let best = null;
     for (const n of lib.SheetNames) {
       const rows = await lib.aoa(n) || [];
@@ -1432,7 +1441,7 @@ async function leerArchivos(list) {
       if (info.kind === 'fya') found.fya = { ...meta, data: Core.buildFya(rows, info, opt('prefijo')) };
       if (info.kind === 'fil') found.fil = { ...meta, data: Core.buildFil(rows, info) };
       if (info.kind === 'comp') found.comp = { ...meta, data: Core.buildComp(rows, info) };
-      if (info.kind === 'vent') found.vent = { ...meta, data: Core.buildVent(rows, info, opt('prefijo')) };
+      if (info.kind === 'vent') found.vent = { ...meta, data: Core.buildVent(rows, info, opt('prefijo'), info.base ? S.dia : null) };
       if (info.kind === 'cli' || info.kind === 'np') continue; // notas de pedido: se cargan en su pestaña
     } catch (e) { err.push(f.name + ' (' + (e.message || 'no se pudo leer') + ')'); }
   }
