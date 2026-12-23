@@ -344,7 +344,7 @@ input[data-act="ddet"]::-webkit-outer-spin-button, input[data-act="ddet"]::-webk
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb174';
+window.__VERSION = 'sb175';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -367,7 +367,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb174</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb175</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -3515,8 +3515,10 @@ function vControlExist() {
     <div class="row" style="gap:14px;align-items:center;flex-wrap:wrap">
       <label class="row small" style="gap:6px">Sector <select data-act="ctlSec"><option value="TODOS" ${sec === 'TODOS' ? 'selected' : ''}>Frío y Seco</option><option value="FRIO" ${sec === 'FRIO' ? 'selected' : ''}>Solo Frío</option><option value="SECO" ${sec === 'SECO' ? 'selected' : ''}>Solo Seco</option></select></label>
       <label class="row small" style="gap:6px"><input type="checkbox" data-act="ctlCero" ${S.ui.ctlCero ? 'checked' : ''}> Incluir artículos con existencia 0</label>
+      <label class="row small" style="gap:6px"><input type="checkbox" data-act="ctlFalta" ${S.ui.ctlFalta ? 'checked' : ''}> Mostrar lo que falta facturar</label>
       <button class="btn pri" data-act="pdfControl" ${sis ? '' : 'disabled'}>Descargar PDF de control</button>
     </div>
+    ${S.ui.ctlFalta ? `<span class="small muted">Agrega la columna <b>Falta facturar</b> con los pedidos del día cargados en Yasukawa y las notas de pedido. La existencia del sistema ${pedDiaUsa() ? '<b>ya tiene restados</b> los pedidos del día (está tildado en Administración)' : '<b>no tiene restados</b> los pedidos del día (no está tildado en Administración)'}${Object.keys(notasTot()).length ? '; las notas de pedido siempre se restan' : ''}.</span>` : ''}
     ${sis ? '' : `<span class="small" style="color:var(--warn)">Para la existencia del sistema hace falta cargar los archivos del día (SAP y Yasukawa) en Administración.</span>`}
   </div>`;
 }
@@ -3524,23 +3526,26 @@ function pdfControl() {
   if (!tieneSistema()) { toast('Cargá primero los archivos del día (SAP y Yasukawa) para tener la existencia del sistema.'); return; }
   try {
     const t = new Date(), hh = String(t.getHours()).padStart(2, '0') + '.' + String(t.getMinutes()).padStart(2, '0');
-    const sec = S.ui.ctlSec || 'TODOS', r = armarPdfControl(t, sec, !!S.ui.ctlCero);
+    const sec = S.ui.ctlSec || 'TODOS', r = armarPdfControl(t, sec, !!S.ui.ctlCero, !!S.ui.ctlFalta);
     if (!r.n) { toast('No hay artículos para la planilla.'); return; }
     descargar('Control de existencia ' + S.dia + (sec !== 'TODOS' ? ' ' + sectorTxt(sec) : '') + ' ' + hh + '.pdf', r.blob);
     toast('PDF de control descargado (' + r.n + ' artículos).');
   } catch (e) { console.error(e); toast('No se pudo armar el PDF: ' + e.message); }
 }
-function armarPdfControl(t, sector, conCero) {
+function armarPdfControl(t, sector, conCero, conFalta) {
   const cfg = pdfCfg();
   const P = pdfDoc(false, cfg.difFuente); // hoja vertical
   const fs = Math.max(6, Math.min(14, Number(cfg.difLetra) || 9)), ft = Math.max(9, Math.min(24, Number(cfg.difTitulo) || 15));
   const rowH = Math.round(fs * Math.max(2, Math.min(4, Number(cfg.difAlto) || 2.3))), M = 28, ancho = P.W - 2 * M, pad = 14, lhD = Math.round(fs * 1.25);
   const gS = Math.max(0.1, Math.min(3, Number(cfg.grosor) || 0.5)), cS = cfg.cSep || '#b4b4b4';
   const exist = l => Number(l.sisVivo ?? l.sis) || 0;
+  // Falta facturar: notas de pedido + pedidos del día de Yasukawa (se muestran aunque no estén restados del sistema)
+  const FF = {}; if (conFalta) { for (const [c, q] of Object.entries(notasTot())) FF[c] = q; for (const [c, q] of Object.entries(pedDiaIlo())) FF[c] = Math.round(((FF[c] || 0) + q) * 100) / 100; }
   const secs = (sector === 'TODOS' ? ['FRIO', 'SECO'] : [sector]);
   const cols = [
     { k: 'c', n: 'CÓDIGO', w: 52 }, { k: 'd', n: 'DESCRIPCIÓN' },
     { k: 'sc', g: 'SISTEMA', n: 'CAJAS', a: 'r', w: 56 }, { k: 'su', g: 'SISTEMA', n: 'UNIDADES', a: 'r', w: 62 },
+    ...(conFalta ? [{ k: 'fc', g: 'FALTA FACTURAR', n: 'CAJAS', a: 'r', w: 50 }, { k: 'fu', g: 'FALTA FACTURAR', n: 'UNIDADES', a: 'r', w: 56 }] : []),
     { k: 'cc', g: 'CONTADO', n: 'CAJAS', a: 'r', w: 66 }, { k: 'cu', g: 'CONTADO', n: 'UNIDADES', a: 'r', w: 72 }
   ];
   // anchos: que entren los títulos y los números; la descripción se queda con el resto
@@ -3555,7 +3560,7 @@ function armarPdfControl(t, sector, conCero) {
   const encabezado = (s, n, cont) => {
     P.nueva(); y = 24 + ft;
     P.text(M + 4, y, cortar('STOCK ILOLAY · Control de existencia · ' + (s === 'FRIO' ? 'FRÍO (refrigerado)' : 'SECO') + (cont ? ' (continuación)' : ''), ancho - 8, ft, true), ft, true, 'l', cfg.cTit); y += Math.round(ft * 0.9);
-    P.text(M + 4, y, cortar('Existencia del sistema al ' + t.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' · stock del ' + dm(S.dia) + ' · ' + n + ' artículo' + (n === 1 ? '' : 's'), ancho - 8, Math.max(6, fs - 1.5)), Math.max(6, fs - 1.5), false, 'l', '#666666'); y += 14;
+    P.text(M + 4, y, cortar('Existencia del sistema al ' + t.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' · stock del ' + dm(S.dia) + ' · ' + n + ' artículo' + (n === 1 ? '' : 's') + (conFalta ? ' · Falta facturar: pedidos del día' + (pedDiaUsa() ? ' (ya restados del sistema)' : ' (sin restar del sistema)') : ''), ancho - 8, Math.max(6, fs - 1.5)), Math.max(6, fs - 1.5), false, 'l', '#666666'); y += 14;
     const hh = Math.round(fs * 1.7);
     P.rect(M, y, ancho, hh * 2, cfg.cHead);
     for (const g of GR) { const x0 = g.cols[0].x, x1 = g.cols[g.cols.length - 1].x + g.cols[g.cols.length - 1].w; P.text((x0 + x1) / 2, y + hh / 2 + fs * 0.35, g.n, fs - 0.5, true, 'c', '#000000'); P.line(x0 + 4, y + hh, x1 - 4, y + hh, '#8a8a8a', 0.5); }
@@ -3564,7 +3569,7 @@ function armarPdfControl(t, sector, conCero) {
     y += hh * 2;
   };
   for (const s of secs) {
-    const L = LINES.filter(l => l.s === s && (conCero || exist(l) !== 0)).sort(cmpArt);
+    const L = LINES.filter(l => l.s === s && (conCero || exist(l) !== 0 || FF[l.c])).sort(cmpArt);
     if (!L.length) continue;
     total += L.length;
     encabezado(s, L.length);
@@ -3577,6 +3582,7 @@ function armarPdfControl(t, sector, conCero) {
       cel(cols[0], l.c, base, true, '#000000');
       dl.forEach((t2, k) => P.text(desc.x + pad / 2, base + k * lhD, t2, fs, false, 'l', '#000000'));
       cel(cols[2], cj, base, false, '#000000'); cel(cols[3], un, base, false, '#000000');
+      if (conFalta && FF[l.c]) { const [fc, fu] = cjPartes(FF[l.c], l.q ? 1 : l.uxc || 1); cel(cols[4], fc, base, false, '#000000'); cel(cols[5], fu, base, false, '#000000'); }
       y += h;
       P.line(M, y, M + ancho, y, cS, gS);
       bordes.forEach(bx => P.line(bx, y - h, bx, y, cS, gS));
@@ -6292,6 +6298,7 @@ document.addEventListener('change', async e => {
   if (a === 'cbTipo') { const x = (S.codigosDet || []).find(y => y.ean === t.dataset.ean); if (x) x.t = t.value; try { await API.call('tipoCodigo', t.dataset.ean, t.value); } catch (er) { toast('No se pudo guardar: ' + er.message); } render(); return; }
   if (a === 'ctlSec') { S.ui.ctlSec = t.value; render(); return; }
   if (a === 'ctlCero') { S.ui.ctlCero = t.checked; render(); return; }
+  if (a === 'ctlFalta') { S.ui.ctlFalta = t.checked; render(); return; }
   if (a === 'borrarCierre') { S.ui.borrar = { cierre: t.checked, conf: false }; render(); return; }
   if (a === 'abrirF') { S.ui.abrirF = t.value || hoyISO(); S.ui.abrirConf = false; render(); return; }
   if (t.id === 'armFile' && t.files?.[0]) { const f = t.files[0]; t.blur(); t.value = ''; armLeer(f).catch(er => { S.ui.arm = { estado: '<span style="color:var(--bad)">No se pudo leer el archivo: ' + esc(er.message) + '</span>' }; try { render(); } catch { } }); return; }
