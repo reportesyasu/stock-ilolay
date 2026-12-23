@@ -344,7 +344,7 @@ input[data-act="ddet"]::-webkit-outer-spin-button, input[data-act="ddet"]::-webk
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb173';
+window.__VERSION = 'sb174';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -367,7 +367,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb173</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb174</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -1465,6 +1465,21 @@ const ARCH_KEYS = ['sap', 'yasu', 'vent', 'fya', 'fil', 'comp'], MOV_KEYS = ['ve
 S.notas = (() => { const c = lsLeer('notasCache', null); return c && Array.isArray(c.lista) ? c : null; })();
 let notasCargando = false, notasErrTs = 0, notasTotMemo = null;
 const notasDelDia = () => (S.notas && S.notas.fecha === S.dia && !S.cierre ? S.notas.lista : []);
+/* Pedidos del día cargados en Yasukawa → Falta egresar (PDF Control Stock): los artículos de Ilolay, por código sin prefijo.
+   Con el tilde de Administración se restan del sistema de Ilolay igual que las notas de pedido (solo hoy y sin cerrar; quesos no). */
+function pedDiaIlo() {
+  const pre = String(opt('prefijo') || '21/').toUpperCase(), t = {};
+  if (S.cierre || S.dia !== hoyISO()) return t;
+  for (const p of yOpc().pend) { if (!p.dia || !p.c.startsWith(pre)) continue; const c = Core.code(p.c.slice(pre.length)), m = S.maestro[c]; if (m && !m.q) t[c] = Math.round(((t[c] || 0) + (Number(p.q) || 0)) * 100) / 100; }
+  return t;
+}
+const pedDiaUsa = () => opt('pedDiaIlolay') === true;
+// Lo que se resta del sistema por pedidos sin facturar: notas de pedido + (si está tildado) pedidos del día de Yasukawa
+function restaPedidos() {
+  const t = { ...notasTot() };
+  if (pedDiaUsa()) for (const [c, q] of Object.entries(pedDiaIlo())) t[c] = Math.round(((t[c] || 0) + q) * 100) / 100;
+  return t;
+}
 function notasTot() {
   const L = notasDelDia();
   if (notasTotMemo && notasTotMemo.L === L && notasTotMemo.m === S.maestro) return notasTotMemo.t;
@@ -1687,7 +1702,7 @@ let autoRecT = null, okT = null;
 function recalc() {
   const maestro = S.maestro;
   const f = fuentes();
-  LINES = Core.compute({ maestro, sap: f.sap, yasu: f.yasu, ajustes: S.ajustes, conteos: S.conteos, anterior: S.anterior || {}, quesoSap: opt('quesoSap'), quesos: S.quesosDia || {}, ceroAuto: opt('ceroAuto') !== false, notas: S.cierre ? {} : notasTot() });
+  LINES = Core.compute({ maestro, sap: f.sap, yasu: f.yasu, ajustes: S.ajustes, conteos: S.conteos, anterior: S.anterior || {}, quesoSap: opt('quesoSap'), quesos: S.quesosDia || {}, ceroAuto: opt('ceroAuto') !== false, notas: S.cierre ? {} : restaPedidos() });
   LINES.sort(cmpArt);
   // Verificación automática: contado igual al sistema → se congela ese sistema (solo desde administración con cruce disponible)
   if (S.admin && !S.cierre && tieneSistema() && S.online) {
@@ -1995,6 +2010,8 @@ function vHoy() {
   { const pend = codigosPend(); if (pend.length) avisos.push(`<div class="banner warn"><span class="grow"><b>${pend.length} código${pend.length === 1 ? '' : 's'} de barra nuevo${pend.length === 1 ? '' : 's'}</b> aprendido${pend.length === 1 ? '' : 's'} desde depósito, para revisar.</span><button class="btn sm" data-act="tab" data-v="maestro">Revisar</button><button class="btn sm" data-act="cbConfirmar">Confirmar todos</button></div>`); }
   if (cerrado && S.dia < hoy) avisos.push(`<div class="banner info"><span class="grow">El stock del ${diaSem(S.dia)} ${dm(S.dia)} ya está cerrado.</span><button class="btn pri sm" data-act="nuevodia">Empezar el conteo de hoy (${dm(hoy)})</button></div>`);
   if (!cerrado && S.dia < hoy && S.diaDoc) avisos.push(`<div class="banner warn"><span class="grow">Estás trabajando sobre el ${dm(S.dia)}, que todavía no se cerró. Cerralo con los archivos de ese día o pasá a hoy.</span><button class="btn sm" data-act="nuevodia">Pasar a hoy (${dm(hoy)})</button></div>`);
+  { const T = pedDiaIlo(), n = Object.keys(T).length, u = Object.values(T).reduce((s, x) => s + x, 0);
+    if (!cerrado && n) avisos.push(`<div class="banner info"><label class="row grow" style="gap:8px;cursor:pointer"><input type="checkbox" data-act="pedDiaIlo" ${pedDiaUsa() ? 'checked' : ''}><span><b>Tener en cuenta los pedidos del día cargados en Yasukawa</b> (${n} ${pl(n, 'artículo')} de Ilolay, ${fmt(u)} u). ${pedDiaUsa() ? 'Se están <b>restando</b> del sistema.' : 'Ahora <b>no</b> se tienen en cuenta.'}</span></label></div>`); }
   { const L = notasDelDia(), T = notasTot(), u = Object.values(T).reduce((s, x) => s + x, 0); if (!cerrado && L.length) avisos.push(`<div class="banner info"><span class="grow"><b>Notas de pedido sin facturar:</b> se ${u === 1 ? 'resta' : 'restan'} <b>${fmt(u)} u</b> del sistema (${Object.keys(T).length} ${pl(Object.keys(T).length, 'artículo')}, ${L.length} ${pl(L.length, 'nota')}). Se borran solas al cerrar.</span><button class="btn sm" data-act="tab" data-v="notas">Ver</button></div>`); }
   const faltanArch = !cerrado && sis ? fuentes().faltan : [];
   if (faltanArch.length) avisos.push(`<div class="banner bad"><span class="grow"><b>Cruce parcial:</b> falta el archivo de ${faltanArch.map(k => NOMBRE_ARCH[k]).join(' y ')}. El stock del sistema se calcula con lo que hay${faltanArch.includes('yasu') ? ' (sin el stock de Yasukawa, sin precios para valorizar y con unidades por caja de la lista de artículos)' : ' (sin el stock de SAP)'}, así que las diferencias pueden no ser reales hasta que lo cargues.</span></div>`);
@@ -2263,7 +2280,7 @@ function renderSheetInner() {
   const calc = S.cierre ? `Guardado en el cierre: sistema ${fmt(l.sis)} u · contado ${l.contado ? fmt(l.cont) + ' u' : 'no contado'}`
     : !tieneSistema() && !l.q ? 'Faltan los archivos del día para calcular el sistema.'
     : l.ok ? `Verificado a las ${hora(l.okTs)}: contado ${fmt(l.cont)} u = sistema ${fmt(l.sis)} u en ese momento.${l.cambio ? `<br>Con los archivos actuales el sistema sería ${fmt(l.sisVivo)} u (${fmtS(l.cambio)}); ${posConteo(l) ? `al cerrar se guarda <b>${fmt(Math.round((l.cont + posConteo(l)) * 100) / 100)}</b> (lo contado ${fmtS(posConteo(l))} cargado después del conteo). Si el conteo ya lo incluía, recontalo.` : 'no se reabre salvo que se recuente.'}` : ''}`
-    : fuentes().origen === 'remoto' && !l.q ? `SAP ${fmt(l.sap)} + Yasukawa ${fmt(l.yasu)} + ajustes ${fmt(l.aj)}${l.np ? ` − notas de pedido ${fmt(l.np)}` : ''} = <b>${fmt(l.sis)} u</b> = ${fmt(l.sisCj)} cj + ${fmt(l.sisUn)} u (x${l.uxc})${l.contado ? `<br>Contado ${fmt(l.contCj)} cj + ${fmt(l.contUn)} u = ${fmt(l.cont)} u → diferencia <b>${fmtS(l.dif)} u</b>` : ''}<br><span class="muted">Cruce cargado en otra PC a las ${hora(S.remoto.ts)}.</span>`
+    : fuentes().origen === 'remoto' && !l.q ? `SAP ${fmt(l.sap)} + Yasukawa ${fmt(l.yasu)} + ajustes ${fmt(l.aj)}${l.np ? ` − pedidos sin facturar ${fmt(l.np)}` : ''} = <b>${fmt(l.sis)} u</b> = ${fmt(l.sisCj)} cj + ${fmt(l.sisUn)} u (x${l.uxc})${l.contado ? `<br>Contado ${fmt(l.contCj)} cj + ${fmt(l.contUn)} u = ${fmt(l.cont)} u → diferencia <b>${fmtS(l.dif)} u</b>` : ''}<br><span class="muted">Cruce cargado en otra PC a las ${hora(S.remoto.ts)}.</span>`
     : (l.q ? (l.metodo === 'manual'
         ? `Contado al cierre del ${dm(S.anteriorFecha)}: ${fmt(l.prevCont)} hormas<br>+ variación Yasukawa: ${fmt(l.yasu)} − ${fmt(l.prevYa)} = ${fmtS(l.varYa)}<br>+ facturación Ilolay cargada a mano (ajustes del día): ver abajo<br>= ${fmt(l.base)}`
         : l.metodo === 'hibrido'
@@ -2271,7 +2288,7 @@ function renderSheetInner() {
         : l.metodo === 'variacion'
         ? `Contado al cierre del ${dm(S.anteriorFecha)}: ${fmt(l.prevCont)} hormas<br>+ variación SAP: (${fmt(l.sapRaw)} kg − ${fmt(l.prevSk)} kg) ÷ ${fmt(l.peso)} kg = ${fmtS(l.varSap)}<br>+ variación Yasukawa: ${fmt(l.yasu)} − ${fmt(l.prevYa)} = ${fmtS(l.varYa)}<br>= ${fmt(l.base)}`
         : `Cierre anterior (${dm(S.anteriorFecha)}) ${fmt(l.base)} <span class="muted">(arrastre: el cierre anterior no tiene los kilos de SAP; desde el próximo cierre se usa la variación)</span>`)
-      : `SAP ${l.fy > 1 ? `${fmt(l.sapIlo)} ÷ ${fmt(l.fy)} = ${fmt(l.sap)}` : fmt(l.sap)} + Yasukawa ${fmt(l.yasu)}`) + (l.q && l.metodo === 'hibrido' ? '<br><span class="muted">(en los quesos no se tienen en cuenta los ajustes)</span>' : ` + ajustes ${fmt(l.aj)}${l.np ? ` − notas de pedido sin facturar ${fmt(l.np)}` : ''}`) + `<br>= <b>${fmt(l.sis)} u</b> = ${fmt(l.sisCj)} cj + ${fmt(l.sisUn)} u (x${l.uxc})${l.contado ? `<br>Contado ${fmt(l.contCj)} cj + ${fmt(l.contUn)} u = ${fmt(l.cont)} u → diferencia <b>${fmtS(l.dif)} u</b>${l.precio ? ' × ' + money2(l.precio) + ' = ' + money(l.importe) : ''}` : ''}`;
+      : `SAP ${l.fy > 1 ? `${fmt(l.sapIlo)} ÷ ${fmt(l.fy)} = ${fmt(l.sap)}` : fmt(l.sap)} + Yasukawa ${fmt(l.yasu)}`) + (l.q && l.metodo === 'hibrido' ? '<br><span class="muted">(en los quesos no se tienen en cuenta los ajustes)</span>' : ` + ajustes ${fmt(l.aj)}${l.np ? ` − pedidos sin facturar ${fmt(l.np)}` : ''}`) + `<br>= <b>${fmt(l.sis)} u</b> = ${fmt(l.sisCj)} cj + ${fmt(l.sisUn)} u (x${l.uxc})${l.contado ? `<br>Contado ${fmt(l.contCj)} cj + ${fmt(l.contUn)} u = ${fmt(l.cont)} u → diferencia <b>${fmtS(l.dif)} u</b>${l.precio ? ' × ' + money2(l.precio) + ' = ' + money(l.importe) : ''}` : ''}`;
   SHEET_T.innerHTML = `<div class="sheet" data-act="cerrarDet"><div class="box" role="dialog" aria-label="Detalle del artículo" data-stop="1">
     <div class="row" style="justify-content:space-between;align-items:start"><div><span class="lbl">${esc(l.s)} · ${esc(c)}</span><h3>${esc(l.d)}</h3></div><button class="btn sm" data-act="cerrarDet">Cerrar</button></div>
     <div class="calc">${calc}</div>
@@ -4967,7 +4984,7 @@ const yR2 = n => Math.round((Number(n) || 0) * 100) / 100;
 function yOpc() { const y = S.opciones.yasu || {}; return { provs: Array.isArray(y.provs) ? y.provs : [], pend: Array.isArray(y.pend) ? y.pend.filter(p => !p.dia || p.dia === hoyISO()) : [], excl: Array.isArray(y.excl) ? y.excl : [], porReparto: !!y.porReparto }; }
 async function yGuardar(cambio, msg) {
   const data = { ...S.opciones, yasu: { ...yOpc(), ...cambio }, ts: Date.now() };
-  const prev = S.opciones; S.opciones = data; S.opcPend = data; render();
+  const prev = S.opciones; S.opciones = data; S.opcPend = data; recalc(); render();
   try { await API.call('guardarOpciones', data); S.opcPend = null; if (msg) toast(msg); return true; }
   catch (e) { S.opcPend = null; S.opciones = prev; render(); toast('No se pudo guardar: ' + e.message); return false; }
 }
@@ -5510,6 +5527,13 @@ document.addEventListener('click', async e => {
   }
 });
 document.addEventListener('input', e => { const t = e.target; if (t?.dataset?.yf) (S.ui.yF ||= {})[t.dataset.yf] = t.value; });
+document.addEventListener('change', async e => {
+  const t = e.target; if (t?.dataset?.act !== 'pedDiaIlo' || !S.admin) return;
+  const data = { ...S.opciones, pedDiaIlolay: t.checked, ts: Date.now() }, prev = S.opciones;
+  S.opciones = data; S.opcPend = data; recalc(); render();
+  try { await API.call('guardarOpciones', data); S.opcPend = null; toast(data.pedDiaIlolay ? 'Los pedidos del día se restan del sistema.' : 'Los pedidos del día no se tienen en cuenta.'); }
+  catch (er) { S.opcPend = null; S.opciones = prev; recalc(); render(); toast('No se pudo cambiar: ' + er.message); }
+});
 document.addEventListener('change', async e => {
   const t = e.target, a = t?.dataset?.act; if (!a || !/^y[A-Z]/.test(a) || !yEs()) return;
   if (a === 'yPdfTipo') { if (S.ui.yPdf) S.ui.yPdf.tipo = t.value; }
