@@ -344,7 +344,7 @@ input[data-act="ddet"]::-webkit-outer-spin-button, input[data-act="ddet"]::-webk
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb175';
+window.__VERSION = 'sb176';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -367,7 +367,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb175</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb176</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -623,7 +623,7 @@ const Core = (() => {
     for (let i = info.h + 1; i < rows.length; i++) {
       const r = (rows[i] || []).map(x => clean(x)), R = r.map(U);
       if (/^\d{3,}$/.test(r[cn.n] || '') && fISO(r[cn.f] || '')) {
-        cur = { n: r[cn.n], f: fISO(r[cn.f]), cli: r[cn.cli] || '', nom: r[cn.nom] || '', ent: fISO(r[cn.ent] || ''), tot: num(r[cn.tot]), vend, items: [] };
+        cur = { n: r[cn.n], f: fISO(r[cn.f]), cli: r[cn.cli] || '', nom: r[cn.nom] || '', ent: fISO(r[cn.ent] || ''), tot: num(r[cn.tot]), vend, items: [], otros: [] };
         notas.push(cur); continue;
       }
       if (R.some(h => /^ARTICULO$/.test(h)) && R.some(h => /^PED/.test(h))) {
@@ -633,8 +633,8 @@ const Core = (() => {
       }
       const cod = String(r[ca.cod] || '').replace(/^'+/, '');
       if (!cur || r[0] || !/^\d+\/\S+$/.test(cod)) continue;
-      if (!pre || !cod.startsWith(pre)) { otros++; continue; }
       const q = num(r[ca.q]), cb = ca.cb >= 0 ? num(r[ca.cb]) : 0;
+      if (!pre || !cod.startsWith(pre)) { otros++; if (q || cb) cur.otros.push({ c: cod, d: r[ca.desc] || '', q, cb }); continue; }
       if (q || cb) cur.items.push({ c: code(cod.slice(pre.length)), d: r[ca.desc] || '', q, cb });
     }
     return { vend, f: fTit, notas, otros };
@@ -1510,14 +1510,17 @@ async function subirNotas(list) {
   if (!S.admin) return;
   if (S.cierre) { toast('El stock del ' + dm(S.dia) + ' ya está cerrado.'); return; }
   const files = [...list].filter(f => !/^~\$|^\./.test(f.name));
-  const pre = opt('prefijo') || '21/', nuevas = [], err = [], fechas = new Set(); let otros = 0, sinIlo = 0;
+  const pre = opt('prefijo') || '21/', nuevas = [], err = [], fechas = new Set(), deYasu = [], leidas = []; let otros = 0, sinIlo = 0;
   for (const f of files) {
     try {
       const { rows, info } = await fileRows(f);
       if (info.kind !== 'np') { err.push(f.name); continue; }
       const b = Core.buildNotas(rows, info, pre);
       otros += b.otros;
-      for (const n of b.notas) {
+      for (const nn of b.notas) {
+        // Los artículos que no son de Ilolay (Yasukawa) pasan a Yasukawa → Falta egresar como pedidos del día
+        const { otros: ot, ...n } = nn; leidas.push(String(n.n));
+        for (const o of ot || []) deYasu.push({ c: yCod(o.c), d: String(o.d || '').slice(0, 60), q: Math.round(((Number(o.q) || 0) + (Number(o.cb) || 0)) * 100) / 100, nota: String(n.n), obs: 'Nota de pedido ' + n.n + (n.nom ? ' · ' + n.nom : '') });
         if (!n.items.length) { sinIlo++; continue; }
         if (n.f) fechas.add(n.f);
         nuevas.push({ ...n, arch: f.name, ts: Date.now(), por: S.me.name || S.me.id });
@@ -1525,18 +1528,29 @@ async function subirNotas(list) {
     } catch (e) { err.push(f.name + ' (' + (e.message || 'no se pudo leer') + ')'); }
   }
   S.ui.npErr = err;
-  if (!nuevas.length) { render(); toast(err.length ? 'No reconocí notas de pedido en ' + (err.length === 1 ? 'ese archivo.' : 'esos archivos.') : 'Los archivos no tienen artículos de Ilolay.'); return; }
+  // Pedidos del día de Yasukawa: se reemplazan los de las notas que se volvieron a leer
+  let txtYasu = '';
+  if (leidas.length) {
+    const hoy = hoyISO(), base = Date.now().toString(36), set = new Set(leidas), P0 = yOpc().pend;
+    const pend = [...P0.filter(p => !(p.src === 'np' && set.has(String(p.nota)))), ...deYasu.filter(o => o.c && o.q).map((o, i) => ({ id: base + 'n' + i.toString(36), c: o.c, d: o.d, q: o.q, obs: o.obs, f: hoy, dia: hoy, src: 'np', nota: o.nota }))];
+    if (deYasu.length || pend.length !== P0.length) {
+      const ok = await yGuardar({ pend });
+      if (deYasu.length) txtYasu = ok ? ` · ${deYasu.length} ${deYasu.length === 1 ? 'renglón de Yasukawa pasó' : 'renglones de Yasukawa pasaron'} a Falta egresar (pedidos del día)` : ' · no se pudieron pasar los artículos de Yasukawa a Falta egresar';
+    }
+  }
+  if (!nuevas.length) { render(); toast(err.length ? 'No reconocí notas de pedido en ' + (err.length === 1 ? 'ese archivo.' : 'esos archivos.') : 'Los archivos no tienen artículos de Ilolay' + (txtYasu || '.') + (txtYasu ? '.' : '')); return; }
   const ya = new Set(notasDelDia().map(n => String(n.n)));
   try { await API.extra('notasGuardar', S.dia, nuevas); }
   catch (e) { toast('No se pudieron guardar las notas: ' + e.message); return; }
   const rep = nuevas.filter(n => ya.has(String(n.n))).length, otroDia = [...fechas].filter(f => f !== S.dia);
   await cargarNotas(true);
-  toast(`${nuevas.length} nota${nuevas.length === 1 ? '' : 's'} cargada${nuevas.length === 1 ? '' : 's'}${rep ? ` (${rep} ya estaba${rep === 1 ? '' : 'n'}: se reemplazaron)` : ''}${sinIlo ? ` · ${sinIlo} sin artículos de Ilolay` : ''}${otroDia.length ? ` · ojo: tienen fecha ${otroDia.map(dm).join(', ')} y se tomaron para el stock del ${dm(S.dia)}` : ''}.`);
+  toast(`${nuevas.length} nota${nuevas.length === 1 ? '' : 's'} cargada${nuevas.length === 1 ? '' : 's'}${rep ? ` (${rep} ya estaba${rep === 1 ? '' : 'n'}: se reemplazaron)` : ''}${sinIlo ? ` · ${sinIlo} sin artículos de Ilolay` : ''}${otroDia.length ? ` · ojo: tienen fecha ${otroDia.map(dm).join(', ')} y se tomaron para el stock del ${dm(S.dia)}` : ''}${txtYasu}.`);
 }
 async function quitarNotas(nums) {
   try { await API.extra('notasQuitar', S.dia, nums); }
   catch (e) { toast('No se pudo quitar: ' + e.message); return; }
   S.ui.npBorrar = false;
+  { const set = new Set(nums.map(String)), P0 = yOpc().pend, pend = P0.filter(p => !(p.src === 'np' && (!nums.length || set.has(String(p.nota))))); if (pend.length !== P0.length) await yGuardar({ pend }); } // y sus artículos de Yasukawa en Falta egresar
   await cargarNotas(true);
   toast(nums.length ? 'Nota ' + nums[0] + ' quitada.' : 'Se borraron todas las notas del día.');
 }
@@ -5245,7 +5259,7 @@ async function yCargarPedidos(file) {
   if (!r.renglones) { toast(r.esInforme ? 'El PDF no tiene artículos.' : 'No reconocí ese PDF: tiene que ser el informe "Control Stock" del sistema (con la columna Pedidos).'); return; }
   const hoy = hoyISO(), obs = 'Pedidos del día' + (r.viaje ? ' · ' + r.viaje : ''), base = Date.now().toString(36);
   // Reemplaza los pedidos del día que ya estuvieran cargados (no toca lo cargado a mano)
-  const pend = [...yOpc().pend.filter(p => !p.dia), ...r.arts.map((a, i) => ({ id: base + 'p' + i.toString(36), c: a.c, d: a.d.slice(0, 60), q: a.q, obs, f: hoy, dia: hoy }))];
+  const pend = [...yOpc().pend.filter(p => !p.dia || p.src === 'np'), ...r.arts.map((a, i) => ({ id: base + 'p' + i.toString(36), c: a.c, d: a.d.slice(0, 60), q: a.q, obs, f: hoy, dia: hoy }))];
   const tot = yR2(r.arts.reduce((s, a) => s + a.q, 0));
   await yGuardar({ pend }, `Pedidos del día cargados: ${r.arts.length} artículos, ${fmt(tot)} unidades${r.fecha && r.fecha !== hoy ? ' · ojo: el PDF es del ' + dm(r.fecha) : ''}.`);
 }
@@ -5262,9 +5276,9 @@ function vYPend() {
       <button class="btn pri" type="submit">Agregar</button>
     </form>
     <div class="panel stack" style="gap:8px"><div class="row" style="justify-content:space-between;gap:10px"><div style="min-width:0;flex:1 1 300px"><h3 style="margin:0">Pedidos del día</h3>
-      <span class="small muted">Cargá el PDF <b>Control Stock</b> del sistema: se toma la columna <b>Pedidos</b> de cada artículo y se cuenta como pendiente de egresar <b>solo por hoy</b> (mañana se borran solos). Si cargás otro PDF, reemplaza al anterior.</span></div>
+      <span class="small muted">Cargá el PDF <b>Control Stock</b> del sistema: se toma la columna <b>Pedidos</b> de cada artículo y se cuenta como pendiente de egresar <b>solo por hoy</b> (mañana se borran solos). Si cargás otro PDF, reemplaza al anterior. Acá también caen solos los artículos de Yasukawa de las <b>notas de pedido</b> que se cargan en Ilolay.</span></div>
       <div class="row"><label class="btn pri" for="pickYPed">${PD.length ? 'Cargar otro PDF' : 'Cargar PDF de pedidos'}</label><input type="file" id="pickYPed" accept=".pdf,application/pdf" hidden>${PD.length ? '<button class="btn" data-act="yPedQuitar">Quitar pedidos del día</button>' : ''}</div></div>
-      ${PD.length ? `<div class="small"><b>${PD.length}</b> artículos con pedidos de hoy · <b>${fmt(totD)}</b> unidades${PD[0].obs ? ' · ' + esc(PD[0].obs.replace(/^Pedidos del día( · )?/, '')) : ''}</div>` : ''}</div>
+      ${PD.length ? `<div class="small"><b>${PD.length}</b> renglones de pedidos de hoy · <b>${fmt(totD)}</b> unidades${(v => v ? ' · ' + esc(v) : '')((PD.find(p => p.src !== 'np')?.obs || '').replace(/^Pedidos del día( · )?/, ''))}${(n => n ? ' · ' + n + ' de notas de pedido' : '')(PD.filter(p => p.src === 'np').length)}</div>` : ''}</div>
     ${P.length ? `<div class="row" style="justify-content:space-between"><span class="small muted">${P.length} pendiente${P.length === 1 ? '' : 's'} · ${fmt(yR2(tot))} unidades</span>
       <div class="row"><button class="btn sm" data-act="yPendTodos">${sel.size === P.length ? 'Destildar todos' : 'Tildar todos'}</button><button class="btn pri" data-act="yPendEgr" ${sel.size ? '' : 'disabled'}>Egresar seleccionados${sel.size ? ' (' + sel.size + ')' : ''}</button></div></div>
     ${S.ui.yEgrConf && sel.size ? `<div class="confirm row"><span>¿Ya les diste egreso en el sistema a los <b>${sel.size}</b> seleccionados? Se sacan de esta lista.</span><button class="btn pri sm" data-act="yPendEgrOk">Sí, egresados</button><button class="btn sm" data-act="yPendNo">Cancelar</button></div>` : ''}
