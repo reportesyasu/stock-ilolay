@@ -344,7 +344,7 @@ input[data-act="ddet"]::-webkit-outer-spin-button, input[data-act="ddet"]::-webk
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb176';
+window.__VERSION = 'sb177';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -367,7 +367,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb176</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb177</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -1510,7 +1510,7 @@ async function subirNotas(list) {
   if (!S.admin) return;
   if (S.cierre) { toast('El stock del ' + dm(S.dia) + ' ya está cerrado.'); return; }
   const files = [...list].filter(f => !/^~\$|^\./.test(f.name));
-  const pre = opt('prefijo') || '21/', nuevas = [], err = [], fechas = new Set(), deYasu = [], leidas = []; let otros = 0, sinIlo = 0;
+  const pre = opt('prefijo') || '21/', nuevas = [], err = [], fechas = new Set(); let otros = 0, sinIlo = 0;
   for (const f of files) {
     try {
       const { rows, info } = await fileRows(f);
@@ -1518,9 +1518,7 @@ async function subirNotas(list) {
       const b = Core.buildNotas(rows, info, pre);
       otros += b.otros;
       for (const nn of b.notas) {
-        // Los artículos que no son de Ilolay (Yasukawa) pasan a Yasukawa → Falta egresar como pedidos del día
-        const { otros: ot, ...n } = nn; leidas.push(String(n.n));
-        for (const o of ot || []) deYasu.push({ c: yCod(o.c), d: String(o.d || '').slice(0, 60), q: Math.round(((Number(o.q) || 0) + (Number(o.cb) || 0)) * 100) / 100, nota: String(n.n), obs: 'Nota de pedido ' + n.n + (n.nom ? ' · ' + n.nom : '') });
+        const { otros: _ot, ...n } = nn; // los artículos que no son de Ilolay se cargan aparte, en Yasukawa → Falta egresar
         if (!n.items.length) { sinIlo++; continue; }
         if (n.f) fechas.add(n.f);
         nuevas.push({ ...n, arch: f.name, ts: Date.now(), por: S.me.name || S.me.id });
@@ -1528,29 +1526,18 @@ async function subirNotas(list) {
     } catch (e) { err.push(f.name + ' (' + (e.message || 'no se pudo leer') + ')'); }
   }
   S.ui.npErr = err;
-  // Pedidos del día de Yasukawa: se reemplazan los de las notas que se volvieron a leer
-  let txtYasu = '';
-  if (leidas.length) {
-    const hoy = hoyISO(), base = Date.now().toString(36), set = new Set(leidas), P0 = yOpc().pend;
-    const pend = [...P0.filter(p => !(p.src === 'np' && set.has(String(p.nota)))), ...deYasu.filter(o => o.c && o.q).map((o, i) => ({ id: base + 'n' + i.toString(36), c: o.c, d: o.d, q: o.q, obs: o.obs, f: hoy, dia: hoy, src: 'np', nota: o.nota }))];
-    if (deYasu.length || pend.length !== P0.length) {
-      const ok = await yGuardar({ pend });
-      if (deYasu.length) txtYasu = ok ? ` · ${deYasu.length} ${deYasu.length === 1 ? 'renglón de Yasukawa pasó' : 'renglones de Yasukawa pasaron'} a Falta egresar (pedidos del día)` : ' · no se pudieron pasar los artículos de Yasukawa a Falta egresar';
-    }
-  }
-  if (!nuevas.length) { render(); toast(err.length ? 'No reconocí notas de pedido en ' + (err.length === 1 ? 'ese archivo.' : 'esos archivos.') : 'Los archivos no tienen artículos de Ilolay' + (txtYasu || '.') + (txtYasu ? '.' : '')); return; }
+  if (!nuevas.length) { render(); toast(err.length ? 'No reconocí notas de pedido en ' + (err.length === 1 ? 'ese archivo.' : 'esos archivos.') : 'Los archivos no tienen artículos de Ilolay.'); return; }
   const ya = new Set(notasDelDia().map(n => String(n.n)));
   try { await API.extra('notasGuardar', S.dia, nuevas); }
   catch (e) { toast('No se pudieron guardar las notas: ' + e.message); return; }
   const rep = nuevas.filter(n => ya.has(String(n.n))).length, otroDia = [...fechas].filter(f => f !== S.dia);
   await cargarNotas(true);
-  toast(`${nuevas.length} nota${nuevas.length === 1 ? '' : 's'} cargada${nuevas.length === 1 ? '' : 's'}${rep ? ` (${rep} ya estaba${rep === 1 ? '' : 'n'}: se reemplazaron)` : ''}${sinIlo ? ` · ${sinIlo} sin artículos de Ilolay` : ''}${otroDia.length ? ` · ojo: tienen fecha ${otroDia.map(dm).join(', ')} y se tomaron para el stock del ${dm(S.dia)}` : ''}${txtYasu}.`);
+  toast(`${nuevas.length} nota${nuevas.length === 1 ? '' : 's'} cargada${nuevas.length === 1 ? '' : 's'}${rep ? ` (${rep} ya estaba${rep === 1 ? '' : 'n'}: se reemplazaron)` : ''}${sinIlo ? ` · ${sinIlo} sin artículos de Ilolay` : ''}${otroDia.length ? ` · ojo: tienen fecha ${otroDia.map(dm).join(', ')} y se tomaron para el stock del ${dm(S.dia)}` : ''}${otros ? ' · los artículos de Yasukawa no se toman acá: se cargan en Yasukawa → Falta egresar' : ''}.`);
 }
 async function quitarNotas(nums) {
   try { await API.extra('notasQuitar', S.dia, nums); }
   catch (e) { toast('No se pudo quitar: ' + e.message); return; }
   S.ui.npBorrar = false;
-  { const set = new Set(nums.map(String)), P0 = yOpc().pend, pend = P0.filter(p => !(p.src === 'np' && (!nums.length || set.has(String(p.nota))))); if (pend.length !== P0.length) await yGuardar({ pend }); } // y sus artículos de Yasukawa en Falta egresar
   await cargarNotas(true);
   toast(nums.length ? 'Nota ' + nums[0] + ' quitada.' : 'Se borraron todas las notas del día.');
 }
@@ -5263,6 +5250,28 @@ async function yCargarPedidos(file) {
   const tot = yR2(r.arts.reduce((s, a) => s + a.q, 0));
   await yGuardar({ pend }, `Pedidos del día cargados: ${r.arts.length} artículos, ${fmt(tot)} unidades${r.fecha && r.fecha !== hoy ? ' · ojo: el PDF es del ' + dm(r.fecha) : ''}.`);
 }
+// Notas de pedido cargadas en Yasukawa: solo los artículos que no son de Ilolay (los de Ilolay se cargan en Ilolay → Notas de pedido)
+async function yCargarNotas(list) {
+  if (!yEs()) return;
+  const files = [...list].filter(f => !/^~\$|^\./.test(f.name)), pre = opt('prefijo') || '21/', nuevos = [], leidas = new Set(), err = []; let deIlo = 0;
+  for (const f of files) {
+    try {
+      const { rows, info } = await fileRows(f);
+      if (info.kind !== 'np') { err.push(f.name); continue; }
+      const b = Core.buildNotas(rows, info, pre);
+      for (const n of b.notas) {
+        leidas.add(String(n.n)); deIlo += n.items.length;
+        for (const o of n.otros || []) { const c = yCod(o.c), q = yR2((Number(o.q) || 0) + (Number(o.cb) || 0)); if (c && q) nuevos.push({ c, d: String(o.d || '').slice(0, 60), q, nota: String(n.n), obs: 'Nota de pedido ' + n.n + (n.nom ? ' · ' + n.nom : '') }); }
+      }
+    } catch (e) { err.push(f.name + ' (' + (e.message || 'no se pudo leer') + ')'); }
+  }
+  if (!leidas.size) { toast('No reconocí notas de pedido en ' + (err.length === 1 ? 'ese archivo.' : 'esos archivos.')); return; }
+  const hoy = hoyISO(), base = Date.now().toString(36), P0 = yOpc().pend;
+  const rep = new Set(P0.filter(p => p.src === 'np' && leidas.has(String(p.nota))).map(p => String(p.nota))).size;
+  // La misma nota cargada de nuevo se reemplaza
+  const pend = [...P0.filter(p => !(p.src === 'np' && leidas.has(String(p.nota)))), ...nuevos.map((o, i) => ({ id: base + 'n' + i.toString(36), c: o.c, d: o.d, q: o.q, obs: o.obs, f: hoy, dia: hoy, src: 'np', nota: o.nota }))];
+  await yGuardar({ pend }, `${leidas.size} ${leidas.size === 1 ? 'nota leída' : 'notas leídas'}: ${nuevos.length} ${nuevos.length === 1 ? 'renglón' : 'renglones'} de Yasukawa${rep ? ` (${rep} ya ${rep === 1 ? 'estaba: se reemplazó' : 'estaban: se reemplazaron'})` : ''}${deIlo ? ' · los artículos de Ilolay no se toman acá: se cargan en Ilolay → Notas de pedido' : ''}${err.length ? ' · no eran notas: ' + err.join(', ') : ''}.`);
+}
 function vYPend() {
   const P = yOpc().pend, sel = S.ui.ySel ||= new Set(), PD = P.filter(p => p.dia), totD = yR2(PD.reduce((s, p) => s + (Number(p.q) || 0), 0));
   for (const id of [...sel]) if (!P.some(p => p.id === id)) sel.delete(id);
@@ -5276,8 +5285,10 @@ function vYPend() {
       <button class="btn pri" type="submit">Agregar</button>
     </form>
     <div class="panel stack" style="gap:8px"><div class="row" style="justify-content:space-between;gap:10px"><div style="min-width:0;flex:1 1 300px"><h3 style="margin:0">Pedidos del día</h3>
-      <span class="small muted">Cargá el PDF <b>Control Stock</b> del sistema: se toma la columna <b>Pedidos</b> de cada artículo y se cuenta como pendiente de egresar <b>solo por hoy</b> (mañana se borran solos). Si cargás otro PDF, reemplaza al anterior. Acá también caen solos los artículos de Yasukawa de las <b>notas de pedido</b> que se cargan en Ilolay.</span></div>
-      <div class="row"><label class="btn pri" for="pickYPed">${PD.length ? 'Cargar otro PDF' : 'Cargar PDF de pedidos'}</label><input type="file" id="pickYPed" accept=".pdf,application/pdf" hidden>${PD.length ? '<button class="btn" data-act="yPedQuitar">Quitar pedidos del día</button>' : ''}</div></div>
+      <span class="small muted">Cargá el PDF <b>Control Stock</b> del sistema: se toma la columna <b>Pedidos</b> de cada artículo y se cuenta como pendiente de egresar <b>solo por hoy</b> (mañana se borran solos). Si cargás otro PDF, reemplaza al anterior. También podés cargar los archivos de <b>notas de pedido</b> de los vendedores: acá se toman solo los artículos de Yasukawa (los de Ilolay se cargan aparte, en Ilolay → Notas de pedido).</span></div>
+      <div class="row"><label class="btn pri" for="pickYPed">${PD.some(p => p.src !== 'np') ? 'Cargar otro PDF' : 'Cargar PDF de pedidos'}</label><input type="file" id="pickYPed" accept=".pdf,application/pdf" hidden>
+        <label class="btn pri" for="pickYNotas">Cargar notas de pedido</label><input type="file" id="pickYNotas" multiple accept=".xls,.xlsx,.xlsm,.csv,.txt,.htm,.html,.tsv" hidden>
+        ${PD.some(p => p.src === 'np') ? '<button class="btn" data-act="yNotasQuitar">Quitar notas</button>' : ''}${PD.length ? '<button class="btn" data-act="yPedQuitar">Quitar todo lo del día</button>' : ''}</div></div>
       ${PD.length ? `<div class="small"><b>${PD.length}</b> renglones de pedidos de hoy · <b>${fmt(totD)}</b> unidades${(v => v ? ' · ' + esc(v) : '')((PD.find(p => p.src !== 'np')?.obs || '').replace(/^Pedidos del día( · )?/, ''))}${(n => n ? ' · ' + n + ' de notas de pedido' : '')(PD.filter(p => p.src === 'np').length)}</div>` : ''}</div>
     ${P.length ? `<div class="row" style="justify-content:space-between"><span class="small muted">${P.length} pendiente${P.length === 1 ? '' : 's'} · ${fmt(yR2(tot))} unidades</span>
       <div class="row"><button class="btn sm" data-act="yPendTodos">${sel.size === P.length ? 'Destildar todos' : 'Tildar todos'}</button><button class="btn pri" data-act="yPendEgr" ${sel.size ? '' : 'disabled'}>Egresar seleccionados${sel.size ? ' (' + sel.size + ')' : ''}</button></div></div>
@@ -5507,7 +5518,8 @@ document.addEventListener('click', async e => {
     case 'yQuitar': S.ui.yExclConf = null; yDifsPoner(yDifs().filter(l => l.c !== t.dataset.c)); render(); toast(t.dataset.c + ' quitado de la lista de hoy.'); break;
     case 'yExclAsk': S.ui.yExclConf = S.ui.yExclConf === t.dataset.c ? null : t.dataset.c; S.ui.yPdf = null; render(); break;
     case 'yExclNo': S.ui.yExclConf = null; render(); break;
-    case 'yPedQuitar': yGuardar({ pend: yOpc().pend.filter(p => !p.dia) }, 'Pedidos del día quitados.'); break;
+    case 'yNotasQuitar': yGuardar({ pend: yOpc().pend.filter(p => p.src !== 'np') }, 'Notas de pedido quitadas.'); break;
+    case 'yPedQuitar': yGuardar({ pend: yOpc().pend.filter(p => !p.dia) }, 'Se quitó todo lo del día.'); break;
     case 'yExPdf': {
       const E = yExistencia(), sel = S.ui.yProvE || '', F = E.F.filter(f => (!sel || f.prov === sel) && f.prov !== 'Sin proveedor'); if (!F.length) { toast('No hay artículos con stock y proveedor para el PDF.'); break; }
       try { const r = yPdfExistencia(F, E, sel); descargar('Existencia Yasukawa ' + hoyISO() + (sel ? ' ' + sel : '') + '.pdf', r.blob); toast('PDF descargado (' + F.length + ' artículos).'); }
@@ -6482,6 +6494,7 @@ document.addEventListener('submit', async e => {
 $('#pickFolder').addEventListener('change', e => { const fs = [...e.target.files]; if (fs.length) { S.carpeta = (fs[0].webkitRelativePath || '').split('/')[0] || 'carpeta'; leerArchivos(fs.filter(f => { const p = (f.webkitRelativePath || '').split('/'); return p.length <= 2 || (p.length === 3 && RE_CARPETA_EXCEL.test(p[1])); })); } e.target.value = ''; });
 $('#pickFiles').addEventListener('change', e => { if (e.target.files.length) leerArchivos(e.target.files); e.target.value = ''; });
 document.addEventListener('change', e => { if (e.target.id === 'pickNotas') { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) subirNotas(fs); } });
+document.addEventListener('change', e => { if (e.target.id === 'pickYNotas') { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) yCargarNotas(fs); } });
 document.addEventListener('change', e => { if (e.target.id === 'pickYPed') { const f = e.target.files[0]; e.target.value = ''; if (f) yCargarPedidos(f); } });
 document.addEventListener('change', e => { if (e.target.id === 'pickVentas') { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) leerVentasAnteriores(fs); } });
 document.addEventListener('change', e => { if (e.target.id === 'pickPhoto' || e.target.id === 'pickPhoto2') { const f = e.target.files[0]; if (e.target.dataset.dest === 'cb') scanDestino = cbLeido; else if (e.target.id === 'pickPhoto') scanDestino = null; if (e.target.id === 'pickPhoto2') cerrarEscaner('usar foto'); if (f) leerFoto(f); e.target.value = ''; } });
