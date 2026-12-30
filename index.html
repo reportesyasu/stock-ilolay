@@ -344,7 +344,7 @@ input[data-act="ddet"]::-webkit-outer-spin-button, input[data-act="ddet"]::-webk
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb178';
+window.__VERSION = 'sb179';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -367,7 +367,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb178</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb179</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -6041,11 +6041,14 @@ async function copiarMail() {
   const dif = (c.lineas || []).filter(l => l.dif);
   // Sobra / falta = ajustes del día (positivos / negativos), sin roto ni decomiso (lo que se elija en Opciones → PDF del cierre)
   const { lista: aj } = ajustesDiaDe(c);
-  const sob = aj.filter(a => a.u > 0), fal = aj.filter(a => a.u < 0), nArt = new Set(aj.map(a => a.c)).size;
+  // Los cruces son otra cosa que lo que falta o sobra: van aparte, al final (los positivos y negativos juntos, por artículo)
+  const esCruce = a => sinTilde(a.m).includes('CRUCE');
+  const cru = aj.filter(a => a.u && esCruce(a)).sort((a, b) => String(a.c).localeCompare(String(b.c)));
+  const sob = aj.filter(a => a.u > 0 && !esCruce(a)), fal = aj.filter(a => a.u < 0 && !esCruce(a)), nArt = new Set(aj.map(a => a.c)).size;
   const sum = L => L.reduce((s, a) => s + (a.v || 0), 0), conVal = !!pdfCfg().valorizado;
   const ln = a => { return `${a.c} ${S.maestro[a.c]?.dc || a.d}: ${fmtS(a.u)} u${a.m ? ' · ' + a.m : ''}${a.o && a.o !== a.m ? ' · ' + a.o : ''}${conVal && a.v !== null && a.v !== undefined ? ' · ' + money(a.v) : ''}`; };
   const bloque = (t, L) => `${t}:\n${L.map(ln).join('\n') || '-'}${L.length && conVal ? '\nTotal ' + t.toLowerCase() + ': ' + money(sum(L)) : ''}`;
-  const txt = `${opt('destinatarios') ? 'Para: ' + opt('destinatarios') + '\n' : ''}Asunto: ${opt('asunto')} ${dmy(c.fecha).replace(/\//g, '.')}\n\n${opt('mailConto') ? 'Contó: ' + opt('mailConto') + '\n' : ''}${opt('mailControlo') ? 'Controló: ' + opt('mailControlo') + '\n' : ''}\n${bloque('SOBRA', sob)}\n\n${bloque('FALTA', fal)}${conVal ? '\n\nValorizado de los ajustes: ' + money(sum(aj)) : ''}`;
+  const txt = `${opt('destinatarios') ? 'Para: ' + opt('destinatarios') + '\n' : ''}Asunto: ${opt('asunto')} ${dmy(c.fecha).replace(/\//g, '.')}\n\n${opt('mailConto') ? 'Contó: ' + opt('mailConto') + '\n' : ''}${opt('mailControlo') ? 'Controló: ' + opt('mailControlo') + '\n' : ''}\n${bloque('FALTA', fal)}\n\n${bloque('SOBRA', sob)}${cru.length ? '\n\n' + bloque('CRUCES', cru) : ''}${conVal ? '\n\nValorizado de los ajustes: ' + money(sum(aj)) : ''}`;
   try { await navigator.clipboard.writeText(txt); toast('Resumen copiado. Pegalo en el mail.'); }
   catch { S.ui.mailTxt = txt; $('#sheet').innerHTML = `<div class="sheet" data-act="cerrarDet"><div class="box" data-stop="1"><h3>Resumen para el mail</h3><textarea id="mailTxt" style="min-height:320px">${esc(txt)}</textarea><button class="btn" data-act="cerrarDet">Cerrar</button></div></div>`; $('#mailTxt').select(); }
 }
