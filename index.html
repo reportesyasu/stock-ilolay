@@ -344,7 +344,7 @@ input[data-act="ddet"]::-webkit-outer-spin-button, input[data-act="ddet"]::-webk
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb180';
+window.__VERSION = 'sb181';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -367,7 +367,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb180</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb181</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -1844,6 +1844,7 @@ function ajustarPedGrid() {
 window.addEventListener('resize', () => ajustarPedGrid());
 function pedFoco(c) { const el = document.getElementById('ped-p-' + c); if (el) { el.focus({ preventScroll: true }); try { el.select(); } catch { } } }
 // Pedido a Ilolay: Tab en "Pedido a realizar" pasa al pedido del artículo siguiente (Shift+Tab, al anterior), sin pasar por los botones
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target?.dataset?.act === 'ajPF') { e.preventDefault(); ajPFaplicar(); render(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target?.id === 'qhC') { e.preventDefault(); (S.ui.qh ||= { c: '', dias: 30, solo: true }).c = e.target.value; buscarQuesosHist(); } });
 document.addEventListener('keydown', e => {
   const t = e.target;
@@ -3126,7 +3127,7 @@ function vAjustes() {
     const nombre = porDet ? (k || 'Sin motivo') : (TIPOS_AJ[k]?.n || k);
     return `<tr class="sec"><td><input type="checkbox" data-act="ajSelGrupo" data-v="${esc(k)}" ${todos ? 'checked' : ''} aria-label="Seleccionar todo el grupo"></td><td colspan="9"><button class="link aj-tog" data-act="ajGrpTog" data-v="${esc(clave(k))}" title="${cerrado ? 'Mostrar' : 'Ocultar'} los ajustes de este grupo" ${buscando ? 'disabled' : ''}><span class="aj-fl">${cerrado ? '▸' : '▾'}</span> ${esc(nombre)}</button> <span class="muted" style="font-weight:400">· ${g.length} ajuste${g.length > 1 ? 's' : ''} · ${fmtS(suma)} u${!porDet && TIPOS_AJ[k]?.diario ? ' · se borran solos al cerrar' : ''}</span></td></tr>${cerrado ? '' : g.map(fila).join('')}`;
   }).join('');
-  const P = S.ui.ajPasados, PF = S.ui.ajPF || {}, PL = ajPasFiltrados();
+  const P = S.ui.ajPasados, PF = S.ui.ajPFb || S.ui.ajPF || {}, PA = S.ui.ajPF || {}, PL = ajPasFiltrados();
   const arribaAb = !!S.ui.ajPre || (() => { try { return localStorage.getItem('ajArribaAb') !== '0'; } catch { return true; } })();
   return `<div class="stack">
     <details class="panel ajArriba" data-recordar="ajArribaAb" ${arribaAb ? 'open' : ''}><summary><h2 style="display:inline;font-size:1.15em">Ajustes pendientes</h2> <span class="small muted">· ${todosAj.length} pendiente${todosAj.length === 1 ? '' : 's'} · cargar ajustes y ayuda</span></summary>
@@ -3170,8 +3171,9 @@ function vAjustes() {
         <label class="stack" style="gap:2px"><span class="lbl">Desde</span><input type="date" id="ajPFd" data-act="ajPF" data-k="d" value="${esc(PF.d || '')}"></label>
         <label class="stack" style="gap:2px"><span class="lbl">Hasta</span><input type="date" id="ajPFh" data-act="ajPF" data-k="h" value="${esc(PF.h || '')}"></label>
         <label class="stack" style="gap:2px"><span class="lbl">Artículo</span><input type="search" id="ajPFq" data-act="ajPF" data-k="q" placeholder="Código o descripción" value="${esc(PF.q || '')}" style="width:210px"></label>
-        ${PF.d || PF.h || PF.q ? '<button class="btn sm" data-act="ajPFlimpiar">Quitar filtros</button>' : ''}
-        <button class="btn" data-act="ajPasXls" ${PL.length ? '' : 'disabled'}>Descargar Excel</button>
+        <button class="btn pri" data-act="ajPFbuscar">Buscar</button>
+        ${PF.d || PF.h || PF.q || PA.d || PA.h || PA.q ? '<button class="btn sm" data-act="ajPFlimpiar">Quitar filtros</button>' : ''}
+        <button class="btn" data-act="ajPasXls" title="Baja lo que cumple con los filtros que están puestos">Descargar Excel</button>
         <span class="small muted">${PL.length} de ${P.length} ajustes · ${fmtS(PL.reduce((t, a) => t + Core.num(a.u), 0))} u</span></div>
       ${!PL.length ? '<div class="small muted" style="margin-top:8px">No hay ajustes pasados al sistema con esos filtros.</div>' : ''}<div class="tablebox" style="margin-top:8px"><table><thead><tr><th>Pasado</th><th>Tipo</th><th>Código</th><th>Artículo</th><th>Motivo</th><th>Observación</th><th class="n">Unidades</th><th>Desde</th><th></th></tr></thead><tbody>${PL.map(a => `<tr><td class="small">${a.pts ? dm(new Date(a.pts).toLocaleDateString('sv-SE')) + ' ' + hora(a.pts) : ''}<div class="small muted">${esc(a.ppor || '')}</div></td><td>${esc(TIPOS_AJ[a.t]?.n || a.t)}</td><td class="code">${esc(a.c)}</td><td>${esc(S.maestro[a.c]?.d || '—')}</td><td>${esc(a.m)}</td><td class="small">${esc(a.o || '')}</td><td class="n">${fmtS(Core.num(a.u))}</td><td class="small muted">${a.f ? dm(a.f) : ''}</td><td><button class="btn sm" data-act="ajVolver" data-id="${esc(a.id)}" title="Volver a pendiente: vuelve a contar en el sistema">Volver a pendiente</button></td></tr>`).join('')}</tbody></table></div>`}
     </details>
@@ -3188,6 +3190,12 @@ function ajPasFiltrados() {
     if (q && !sinTilde(a.c).includes(q) && !sinTilde(S.maestro[a.c]?.d || '').includes(q)) return false;
     return true;
   });
+}
+/* Pasa a los filtros lo que está escrito en los campos (se aplica con Buscar, con Enter o al descargar el Excel) */
+function ajPFaplicar() {
+  const b = { ...(S.ui.ajPF || {}), ...(S.ui.ajPFb || {}) };
+  for (const [k, id] of [['por', 'ajPFpor'], ['d', 'ajPFd'], ['h', 'ajPFh'], ['q', 'ajPFq']]) { const e = document.getElementById(id); if (e) b[k] = e.value; }
+  S.ui.ajPF = b; S.ui.ajPFb = null;
 }
 function excelAjPasados() {
   const L = ajPasFiltrados(), F = S.ui.ajPF || {};
@@ -6283,8 +6291,9 @@ document.addEventListener('click', async e => {
     }
     case 'ajExcel': excelEgreso(); break;
     case 'ajEnviar': enviarAjusteSistema(); break;
-    case 'ajPasXls': excelAjPasados(); break;
-    case 'ajPFlimpiar': S.ui.ajPF = { por: (S.ui.ajPF || {}).por }; render(); break;
+    case 'ajPFbuscar': ajPFaplicar(); render(); break;
+    case 'ajPasXls': ajPFaplicar(); render(); excelAjPasados(); break;
+    case 'ajPFlimpiar': S.ui.ajPF = { por: (S.ui.ajPFb || S.ui.ajPF || {}).por }; S.ui.ajPFb = null; render(); break;
     case 'ajQLimpiar': S.ui.ajQ = ''; render(); break;
     case 'ajGrpTog': { const L = ajCerrados(), i = L.indexOf(v); if (i >= 0) L.splice(i, 1); else L.push(v); ajCerradosGuardar(L); render(); break; }
     case 'ajGrpTodos': { const porDet = (S.ui.ajAgr || 'det') === 'det', pre = porDet ? 'm:' : 't:', ks = [...new Set(S.ajustes.filter(ajPasaFil).map(a => pre + grupoAj(a)))]; let L = ajCerrados().filter(x => !ks.includes(x)); if (v === 'cerrar') L = L.concat(ks); ajCerradosGuardar(L); render(); break; }
@@ -6398,7 +6407,7 @@ document.addEventListener('input', e => {
   if (t.dataset.act === 'ajEdV') (S.ui.ajEdV ||= {})[t.id] = t.value;
   if (t.dataset.act === 'cliQ') { S.ui.cliQ = t.value; render(); }
   if (t.dataset.act === 'ajQ') { S.ui.ajQ = t.value; render(); }
-  if (t.dataset.act === 'ajPF') { (S.ui.ajPF ||= {})[t.dataset.k] = t.value; render(); }
+  if (t.dataset.act === 'ajPF') (S.ui.ajPFb ||= { ...(S.ui.ajPF || {}) })[t.dataset.k] = t.value; // sin redibujar: si no, la fecha se corta mientras se tipea el año
   if (t.dataset.act === 'dcnt' || t.dataset.act === 'dsum' || t.dataset.act === 'ddet') pasarAUnidades(t);
   if (t.dataset.act === 'dnota') DD[t.dataset.c + 'nota'] = t.value;
   if (t.dataset.act === 'dsum') { if (/^-/.test(t.value)) t.value = t.value.replace(/^-+/, ''); DD[t.dataset.c + t.dataset.k] = t.value; const el = document.getElementById('ds-' + t.dataset.c); if (el) el.innerHTML = textoSuma(t.dataset.c); }
