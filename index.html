@@ -344,7 +344,7 @@ input[data-act="ddet"]::-webkit-outer-spin-button, input[data-act="ddet"]::-webk
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb179';
+window.__VERSION = 'sb180';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -367,7 +367,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb179</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb180</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -3126,7 +3126,7 @@ function vAjustes() {
     const nombre = porDet ? (k || 'Sin motivo') : (TIPOS_AJ[k]?.n || k);
     return `<tr class="sec"><td><input type="checkbox" data-act="ajSelGrupo" data-v="${esc(k)}" ${todos ? 'checked' : ''} aria-label="Seleccionar todo el grupo"></td><td colspan="9"><button class="link aj-tog" data-act="ajGrpTog" data-v="${esc(clave(k))}" title="${cerrado ? 'Mostrar' : 'Ocultar'} los ajustes de este grupo" ${buscando ? 'disabled' : ''}><span class="aj-fl">${cerrado ? '▸' : '▾'}</span> ${esc(nombre)}</button> <span class="muted" style="font-weight:400">· ${g.length} ajuste${g.length > 1 ? 's' : ''} · ${fmtS(suma)} u${!porDet && TIPOS_AJ[k]?.diario ? ' · se borran solos al cerrar' : ''}</span></td></tr>${cerrado ? '' : g.map(fila).join('')}`;
   }).join('');
-  const P = S.ui.ajPasados;
+  const P = S.ui.ajPasados, PF = S.ui.ajPF || {}, PL = ajPasFiltrados();
   const arribaAb = !!S.ui.ajPre || (() => { try { return localStorage.getItem('ajArribaAb') !== '0'; } catch { return true; } })();
   return `<div class="stack">
     <details class="panel ajArriba" data-recordar="ajArribaAb" ${arribaAb ? 'open' : ''}><summary><h2 style="display:inline;font-size:1.15em">Ajustes pendientes</h2> <span class="small muted">· ${todosAj.length} pendiente${todosAj.length === 1 ? '' : 's'} · cargar ajustes y ayuda</span></summary>
@@ -3165,9 +3165,46 @@ function vAjustes() {
     ${bloques || `<tr><td colspan="10" class="empty">${String(S.ui.ajQ || '').trim() ? 'No hay ajustes pendientes de ese artículo' + (fil ? ' con ese motivo' : '') + '.' : fil ? 'No hay ajustes pendientes con ese motivo.' : 'No hay ajustes pendientes.'}</td></tr>`}
     </tbody></table></div>
     <details class="panel" id="ajPasDet" ${S.ui.ajPasAb ? 'open' : ''}><summary><b>Ajustes ya pasados al sistema</b> <span class="small muted">(últimos 90 días; ya no cuentan en el stock)</span></summary>
-      ${!P ? '<div class="small muted" style="margin-top:8px">Cargando…</div>' : !P.length ? '<div class="small muted" style="margin-top:8px">Todavía no hay ajustes marcados como pasados.</div>' : `<div class="tablebox" style="margin-top:8px"><table><thead><tr><th>Pasado</th><th>Tipo</th><th>Código</th><th>Artículo</th><th>Motivo</th><th>Observación</th><th class="n">Unidades</th><th>Desde</th><th></th></tr></thead><tbody>${P.map(a => `<tr><td class="small">${a.pts ? dm(new Date(a.pts).toLocaleDateString('sv-SE')) + ' ' + hora(a.pts) : ''}<div class="small muted">${esc(a.ppor || '')}</div></td><td>${esc(TIPOS_AJ[a.t]?.n || a.t)}</td><td class="code">${esc(a.c)}</td><td>${esc(S.maestro[a.c]?.d || '—')}</td><td>${esc(a.m)}</td><td class="small">${esc(a.o || '')}</td><td class="n">${fmtS(Core.num(a.u))}</td><td class="small muted">${a.f ? dm(a.f) : ''}</td><td><button class="btn sm" data-act="ajVolver" data-id="${esc(a.id)}" title="Volver a pendiente: vuelve a contar en el sistema">Volver a pendiente</button></td></tr>`).join('')}</tbody></table></div>`}
+      ${!P ? '<div class="small muted" style="margin-top:8px">Cargando…</div>' : !P.length ? '<div class="small muted" style="margin-top:8px">Todavía no hay ajustes marcados como pasados.</div>' : `<div class="row" style="gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:8px">
+        <label class="stack" style="gap:2px"><span class="lbl">Fecha</span><select id="ajPFpor" data-act="ajPF" data-k="por"><option value="pas" ${PF.por !== 'aj' ? 'selected' : ''}>En que se pasó al sistema</option><option value="aj" ${PF.por === 'aj' ? 'selected' : ''}>Del ajuste</option></select></label>
+        <label class="stack" style="gap:2px"><span class="lbl">Desde</span><input type="date" id="ajPFd" data-act="ajPF" data-k="d" value="${esc(PF.d || '')}"></label>
+        <label class="stack" style="gap:2px"><span class="lbl">Hasta</span><input type="date" id="ajPFh" data-act="ajPF" data-k="h" value="${esc(PF.h || '')}"></label>
+        <label class="stack" style="gap:2px"><span class="lbl">Artículo</span><input type="search" id="ajPFq" data-act="ajPF" data-k="q" placeholder="Código o descripción" value="${esc(PF.q || '')}" style="width:210px"></label>
+        ${PF.d || PF.h || PF.q ? '<button class="btn sm" data-act="ajPFlimpiar">Quitar filtros</button>' : ''}
+        <button class="btn" data-act="ajPasXls" ${PL.length ? '' : 'disabled'}>Descargar Excel</button>
+        <span class="small muted">${PL.length} de ${P.length} ajustes · ${fmtS(PL.reduce((t, a) => t + Core.num(a.u), 0))} u</span></div>
+      ${!PL.length ? '<div class="small muted" style="margin-top:8px">No hay ajustes pasados al sistema con esos filtros.</div>' : ''}<div class="tablebox" style="margin-top:8px"><table><thead><tr><th>Pasado</th><th>Tipo</th><th>Código</th><th>Artículo</th><th>Motivo</th><th>Observación</th><th class="n">Unidades</th><th>Desde</th><th></th></tr></thead><tbody>${PL.map(a => `<tr><td class="small">${a.pts ? dm(new Date(a.pts).toLocaleDateString('sv-SE')) + ' ' + hora(a.pts) : ''}<div class="small muted">${esc(a.ppor || '')}</div></td><td>${esc(TIPOS_AJ[a.t]?.n || a.t)}</td><td class="code">${esc(a.c)}</td><td>${esc(S.maestro[a.c]?.d || '—')}</td><td>${esc(a.m)}</td><td class="small">${esc(a.o || '')}</td><td class="n">${fmtS(Core.num(a.u))}</td><td class="small muted">${a.f ? dm(a.f) : ''}</td><td><button class="btn sm" data-act="ajVolver" data-id="${esc(a.id)}" title="Volver a pendiente: vuelve a contar en el sistema">Volver a pendiente</button></td></tr>`).join('')}</tbody></table></div>`}
     </details>
   </div>`;
+}
+/* Ajustes ya pasados al sistema, con los filtros del registro (fecha en que se pasó o fecha del ajuste, y artículo) */
+function ajPasFiltrados() {
+  const F = S.ui.ajPF || {}, q = sinTilde(F.q || '').trim();
+  const dia = a => F.por === 'aj' ? (a.f || '') : (a.pts ? new Date(a.pts).toLocaleDateString('sv-SE') : '');
+  return (S.ui.ajPasados || []).filter(a => {
+    const d = dia(a);
+    if (F.d && (!d || d < F.d)) return false;
+    if (F.h && (!d || d > F.h)) return false;
+    if (q && !sinTilde(a.c).includes(q) && !sinTilde(S.maestro[a.c]?.d || '').includes(q)) return false;
+    return true;
+  });
+}
+function excelAjPasados() {
+  const L = ajPasFiltrados(), F = S.ui.ajPF || {};
+  if (!L.length) { toast('No hay ajustes pasados al sistema con esos filtros.'); return; }
+  const desc = c => S.maestro[c]?.d || LINES.find(x => x.c === c)?.d || '';
+  const det = L.map(a => [a.pts ? dmy(new Date(a.pts).toLocaleDateString('sv-SE')) + ' ' + hora(a.pts) : '', a.ppor || '', a.f ? dmy(a.f) : '', TIPOS_AJ[a.t]?.n || a.t || '', a.c, desc(a.c), a.m || '', a.o || '', Core.num(a.u)]);
+  const por = new Map();
+  for (const a of L) { const g = por.get(a.c) || { c: a.c, u: 0, n: 0 }; g.u += Core.num(a.u); g.n++; por.set(a.c, g); }
+  const tot = [...por.values()].sort(cmpArt).map(g => [g.c, desc(g.c), g.n, g.u]);
+  try {
+    const wb = XL.utils.book_new();
+    XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet([['PASADO AL SISTEMA', 'POR', 'FECHA DEL AJUSTE', 'TIPO', 'CODIGO', 'DESCRIPCION', 'MOTIVO', 'OBSERVACION', 'UNIDADES'], ...det, [], ['', '', '', '', '', 'TOTAL (' + det.length + ' ajustes)', '', '', det.reduce((t, f) => t + f[8], 0)]]), 'DETALLE');
+    XL.utils.book_append_sheet(wb, XL.utils.aoa_to_sheet([['CODIGO', 'DESCRIPCION', 'AJUSTES', 'UNIDADES'], ...tot, [], ['', 'TOTAL (' + tot.length + ' artículos)', det.length, tot.reduce((t, f) => t + f[3], 0)]]), 'POR ARTICULO');
+    const et = [F.d ? 'desde ' + dm(F.d).replace('/', '-') : '', F.h ? 'hasta ' + dm(F.h).replace('/', '-') : '', F.q ? String(F.q).replace(/[\\/:*?"<>|]/g, '-').slice(0, 30) : ''].filter(Boolean).join(' ');
+    descargar('Ajustes pasados al sistema' + (et ? ' ' + et : '') + '.xlsx', new Blob([XL.write(wb)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    toast('Excel descargado: ' + det.length + ' ajuste' + (det.length === 1 ? '' : 's') + ' de ' + tot.length + ' artículo' + (tot.length === 1 ? '' : 's') + '.');
+  } catch (e) { toast('No se pudo armar el Excel: ' + e.message); }
 }
 /* Excel de lo filtrado: pendientes de los motivos elegidos, totalizados por artículo:
    CODIGO · DESCRIPCION · UNIDADES (suma total, en unidades) · OBSERVACION (detalle) */
@@ -6246,6 +6283,8 @@ document.addEventListener('click', async e => {
     }
     case 'ajExcel': excelEgreso(); break;
     case 'ajEnviar': enviarAjusteSistema(); break;
+    case 'ajPasXls': excelAjPasados(); break;
+    case 'ajPFlimpiar': S.ui.ajPF = { por: (S.ui.ajPF || {}).por }; render(); break;
     case 'ajQLimpiar': S.ui.ajQ = ''; render(); break;
     case 'ajGrpTog': { const L = ajCerrados(), i = L.indexOf(v); if (i >= 0) L.splice(i, 1); else L.push(v); ajCerradosGuardar(L); render(); break; }
     case 'ajGrpTodos': { const porDet = (S.ui.ajAgr || 'det') === 'det', pre = porDet ? 'm:' : 't:', ks = [...new Set(S.ajustes.filter(ajPasaFil).map(a => pre + grupoAj(a)))]; let L = ajCerrados().filter(x => !ks.includes(x)); if (v === 'cerrar') L = L.concat(ks); ajCerradosGuardar(L); render(); break; }
@@ -6359,6 +6398,7 @@ document.addEventListener('input', e => {
   if (t.dataset.act === 'ajEdV') (S.ui.ajEdV ||= {})[t.id] = t.value;
   if (t.dataset.act === 'cliQ') { S.ui.cliQ = t.value; render(); }
   if (t.dataset.act === 'ajQ') { S.ui.ajQ = t.value; render(); }
+  if (t.dataset.act === 'ajPF') { (S.ui.ajPF ||= {})[t.dataset.k] = t.value; render(); }
   if (t.dataset.act === 'dcnt' || t.dataset.act === 'dsum' || t.dataset.act === 'ddet') pasarAUnidades(t);
   if (t.dataset.act === 'dnota') DD[t.dataset.c + 'nota'] = t.value;
   if (t.dataset.act === 'dsum') { if (/^-/.test(t.value)) t.value = t.value.replace(/^-+/, ''); DD[t.dataset.c + t.dataset.k] = t.value; const el = document.getElementById('ds-' + t.dataset.c); if (el) el.innerHTML = textoSuma(t.dataset.c); }
