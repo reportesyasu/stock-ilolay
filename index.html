@@ -344,7 +344,7 @@ input[data-act="ddet"]::-webkit-outer-spin-button, input[data-act="ddet"]::-webk
 </style>
 <script>
 /* Atrapa cualquier error de arranque y lo muestra en pantalla, para no quedar en "Cargando…" sin explicación */
-window.__VERSION = 'sb177';
+window.__VERSION = 'sb178';
 window.__errs = [];
 function __mostrarErrores() {
   var m = document.getElementById('main'); if (!m) return;
@@ -367,7 +367,7 @@ window.addEventListener('unhandledrejection', function (e) {
 
 <header class="top" id="top">
   <div class="wrap">
-    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb177</small></div>
+    <div class="brand">Stock Ilolay <small id="who"></small> <small style="opacity:.5">sb178</small></div>
     <div class="vista" role="group" aria-label="Sistema" id="modo" hidden></div>
     <div class="dia" id="dia"></div>
     <div class="vista" role="group" aria-label="Vista" id="vista"></div>
@@ -3150,7 +3150,7 @@ function vAjustes() {
       <button class="btn sm" data-act="ajFilCerrar" style="margin-top:4px">Listo</button></div></details>
       <button class="btn" data-act="ajExcelFil" ${list.length ? '' : 'disabled'} title="Excel totalizado por artículo (código, descripción, unidades y observación) con todos los pendientes de los motivos elegidos, sin necesidad de tildarlos">Excel de lo filtrado (${list.length})</button>${fil || list.length ? `<label class="row small" style="gap:6px"><input type="checkbox" data-act="ajSelFil" ${todosFil ? 'checked' : ''}> Tildar ${fil ? 'todos los filtrados' : 'todos'} (${list.length})</label>` : ''}${fil ? `<span class="small muted">${list.length} ajuste${list.length === 1 ? '' : 's'} · ${fmtS(list.reduce((s, a) => s + Core.num(a.u), 0))} u${selFil ? ` · <b>${selFil} tildado${selFil > 1 ? 's' : ''}</b>` : ''}</span>` : ''}</div>
     <div class="row" style="justify-content:space-between"><span class="small muted"><span class="chips" style="display:inline-flex;vertical-align:middle;margin-right:8px">Agrupar por ${[['det', 'Motivo'], ['tipo', 'Tipo']].map(([v, n]) => `<button class="chip" data-act="ajAgr" data-v="${v}" aria-pressed="${(S.ui.ajAgr || 'det') === v}">${n}</button>`).join('')}</span><button class="btn xs" data-act="ajGrpTodos" data-v="cerrar" title="Dejar solo los títulos de cada grupo">Contraer todos</button> <button class="btn xs" data-act="ajGrpTodos" data-v="abrir">Expandir todos</button> ${list.length} pendiente${list.length === 1 ? '' : 's'}${sel.size ? ` · <b>${sel.size} seleccionado${sel.size > 1 ? 's' : ''}</b>` : ''}</span>
-      <div class="row">${S.ui.ajConfDel && sel.size ? `<span class="small" style="color:var(--bad)">¿Eliminar ${sel.size} ajuste${sel.size > 1 ? 's' : ''} sin dejar registro?</span><button class="btn danger" data-act="ajDelSelOk">Sí, eliminar</button><button class="btn" data-act="ajDelSelNo">Cancelar</button>` : `<button class="btn danger" data-act="ajDelSel" ${sel.size ? '' : 'disabled'} title="Para ajustes cargados por error: se borran sin quedar en el registro">Eliminar ${sel.size || ''}</button>`}<button class="btn" data-act="ajPdf" ${sel.size ? '' : 'disabled'} title="PDF con los ajustes tildados, totalizado por artículo (sirve para juntar un motivo de varias fechas)">PDF${sel.size ? ' (' + sel.size + ')' : ''}</button><button class="btn" data-act="ajExcel" ${sel.size ? '' : 'disabled'} title="Excel con los ajustes tildados, totalizado por artículo, para hacer el egreso en el sistema">Excel para egreso${sel.size ? ' (' + sel.size + ')' : ''}</button><button class="btn" data-act="ajEdLote" ${sel.size ? '' : 'disabled'} title="Cambiar tipo, motivo u observación de los tildados (queda registro)">Corregir${sel.size ? ' ' + sel.size : ''}</button><button class="btn pri" data-act="ajPasar" ${sel.size ? '' : 'disabled'}>Marcar ${sel.size || ''} como pasados al sistema</button></div></div>
+      <div class="row">${S.ui.ajConfDel && sel.size ? `<span class="small" style="color:var(--bad)">¿Eliminar ${sel.size} ajuste${sel.size > 1 ? 's' : ''} sin dejar registro?</span><button class="btn danger" data-act="ajDelSelOk">Sí, eliminar</button><button class="btn" data-act="ajDelSelNo">Cancelar</button>` : `<button class="btn danger" data-act="ajDelSel" ${sel.size ? '' : 'disabled'} title="Para ajustes cargados por error: se borran sin quedar en el registro">Eliminar ${sel.size || ''}</button>`}<button class="btn" data-act="ajPdf" ${sel.size ? '' : 'disabled'} title="PDF con los ajustes tildados, totalizado por artículo (sirve para juntar un motivo de varias fechas)">PDF${sel.size ? ' (' + sel.size + ')' : ''}</button><button class="btn" data-act="ajExcel" ${sel.size ? '' : 'disabled'} title="Excel con los ajustes tildados, totalizado por artículo, para hacer el egreso en el sistema">Excel para egreso${sel.size ? ' (' + sel.size + ')' : ''}</button><button class="btn" data-act="ajEnviar" ${sel.size ? '' : 'disabled'} title="Manda a la extensión de Yasukawa el total por artículo de los ajustes tildados, para cargarlos como AJUSTE MANUAL DE STOCK en Compra de Mercadería. Cuando el sistema los carga, quedan marcados solos como pasados al sistema.">Enviar al sistema${sel.size ? ' (' + sel.size + ')' : ''}</button><button class="btn" data-act="ajEdLote" ${sel.size ? '' : 'disabled'} title="Cambiar tipo, motivo u observación de los tildados (queda registro)">Corregir${sel.size ? ' ' + sel.size : ''}</button><button class="btn pri" data-act="ajPasar" ${sel.size ? '' : 'disabled'}>Marcar ${sel.size || ''} como pasados al sistema</button></div></div>
     ${S.ui.ajEdLote && sel.size ? `<div class="confirm stack"><b>Corregir ${sel.size} ajuste${sel.size > 1 ? 's' : ''} tildado${sel.size > 1 ? 's' : ''}</b>
       <div class="row" style="gap:8px;flex-wrap:wrap;align-items:end">
         <label class="stack" style="gap:2px"><span class="lbl">Tipo</span><select id="ajLtT" data-act="ajEdV">${tipoOpts(ajV('ajLtT', ''), '— sin cambiar —')}</select></label>
@@ -3212,6 +3212,60 @@ function excelEgreso(lista, etiqueta) {
     toast('Excel descargado: ' + filas.length + ' artículo' + (filas.length === 1 ? '' : 's') + ' (' + sel.length + ' ajustes).');
   } catch (e) { toast('No se pudo armar el Excel: ' + e.message); }
 }
+/* ---------- Ajuste en el Sistema Yasukawa, a través de la extensión "Controles de administración Yasukawa" ----------
+   Se manda el total por artículo de los ajustes tildados (un renglón por artículo, con signo; sin quesos). La extensión lo carga
+   en Compra de Mercadería como AJUSTE MANUAL DE STOCK y avisa qué artículos quedaron: esos ajustes se marcan como pasados al sistema. */
+let ajEnvioEspera = null;
+function enviarAjusteSistema() {
+  const ids = S.ui.ajSel || new Set(), sel = S.ajustes.filter(a => ids.has(a.id));
+  if (!sel.length) { toast('Tildá los ajustes que querés enviar.'); return; }
+  const pre = opt('prefijo') || '21/', por = new Map(); let quesos = 0;
+  for (const a of sel) {
+    if (S.maestro[a.c]?.q) { quesos++; continue; }
+    const g = por.get(a.c) || { c: a.c, u: 0, ids: [] }; g.u = Math.round((g.u + Core.num(a.u)) * 100) / 100; g.ids.push(a.id); por.set(a.c, g);
+  }
+  const grupos = [...por.values()].sort(cmpArt), conMov = grupos.filter(g => g.u !== 0), enCero = grupos.filter(g => g.u === 0);
+  if (!conMov.length) { toast(quesos && !grupos.length ? 'Los ajustes tildados son de quesos: no se cargan en el sistema.' : 'Los ajustes tildados se compensan entre sí: no hay nada para cargar en el sistema.'); return; }
+  const descYa = c => String(S.files.yasu?.data.by[c]?.desc || S.maestro[c]?.d || '').trim();
+  const id = 'aj' + Date.now().toString(36);
+  // arts: artículo (con prefijo) → ajustes que lo forman; cero: ajustes de artículos que se compensan (se marcan cuando termina el envío)
+  lsGuardar('ajEnvio', { id, cuando: Date.now(), arts: Object.fromEntries(conMov.map(g => [pre + g.c, g.ids])), cero: enCero.flatMap(g => g.ids), hechos: [] });
+  clearTimeout(ajEnvioEspera);
+  ajEnvioEspera = setTimeout(() => toast('La extensión no contestó. Fijate que "Controles de administración Yasukawa" esté instalada y actualizada (1.42 o más) en este Chrome, con el módulo "Ajuste de stock Ilolay" activado, y recargá esta página.'), 2500);
+  window.postMessage({ canal: 'CAY', tipo: 'ajusteStock', id, dia: S.dia, items: conMov.map(g => ({ c: pre + g.c, d: descYa(g.c), q: g.u })) }, '*');
+  S.ui.ajEnvioInfo = { n: conMov.length, quesos, cero: enCero.length };
+}
+async function ajusteResultado(r) {
+  const E = lsLeer('ajEnvio', null); if (!E || !r || r.id !== E.id) return;
+  const hechos = new Set(E.hechos || []), nuevos = (r.cargados || []).filter(c => E.arts[c] && !hechos.has(c));
+  let ids = nuevos.flatMap(c => E.arts[c]);
+  if (r.final && !E.ceroHecho) ids = ids.concat(E.cero || []);
+  if (ids.length) {
+    try {
+      await API.call('marcarAjustes', ids, true);
+      S.ajustes = S.ajustes.filter(a => !ids.includes(a.id)); for (const i of ids) S.ui.ajSel?.delete(i);
+      recalc(); render(); S.ui.ajPasados = null; programarRefresco(200); cargarAjPasados();
+    } catch (e) { toast('El sistema cargó el ajuste, pero no se pudieron marcar como pasados: ' + e.message + '. Marcalos a mano.'); return; }
+  }
+  nuevos.forEach(c => hechos.add(c)); E.hechos = [...hechos]; if (r.final) E.ceroHecho = true;
+  const falta = Object.keys(E.arts).filter(c => !hechos.has(c));
+  if (r.final) {
+    window.postMessage({ canal: 'CAY', tipo: 'ajusteVisto', id: E.id }, '*');
+    lsGuardar('ajEnvio', falta.length ? E : null);
+    toast(`Ajuste cargado en el sistema (comprobante ${r.comp || ''}): ${hechos.size} ${pl(hechos.size, 'artículo')}${falta.length ? ' · quedaron sin cargar y siguen pendientes: ' + falta.map(c => c.replace(/^\d+\//, '')).join(', ') : ''}. Los ajustes cargados quedaron como pasados al sistema.`);
+  } else { lsGuardar('ajEnvio', E); if (ids.length) toast(`El sistema ya cargó ${hechos.size} de ${Object.keys(E.arts).length} artículos del ajuste: esos quedaron como pasados al sistema.`); }
+}
+window.addEventListener('message', ev => {
+  if (ev.source !== window || ev.data?.canal !== 'CAY') return;
+  const m = ev.data, E = lsLeer('ajEnvio', null);
+  if (m.tipo === 'ajusteRecibido' && E && m.id === E.id) {
+    clearTimeout(ajEnvioEspera); const i = S.ui.ajEnvioInfo || {};
+    toast(`Enviado a la extensión: ${m.cantidad} ${pl(m.cantidad, 'artículo')}${i.quesos ? ' · ' + i.quesos + ' de quesos no se mandan' : ''}${i.cero ? ' · ' + i.cero + ' que se compensan no hace falta cargarlos' : ''}. Ahora entrá a Compra de Mercadería en el sistema: ahí aparece el recuadro para cargarlo.`);
+  } else if (m.tipo === 'ajusteRechazado' && E && m.id === E.id) { clearTimeout(ajEnvioEspera); lsGuardar('ajEnvio', null); toast('La extensión no aceptó el ajuste (algún código o cantidad no es válido).'); }
+  else if (m.tipo === 'ajusteResultado') ajusteResultado(m.resultado);
+});
+// Al abrir la app: si quedó un envío sin terminar de anotar, se le pregunta a la extensión cómo terminó
+setTimeout(() => { if (lsLeer('ajEnvio', null)) window.postMessage({ canal: 'CAY', tipo: 'ajusteConsulta' }, '*'); }, 6000);
 /* ---------- Quesos: facturación Ilolay del día cargada a mano (modo híbrido) + ventana del archivo ---------- */
 function quesosLista() {
   return Object.entries(S.maestro).filter(([, m]) => m.q && !m.baja).sort((a, b) => a[0].localeCompare(b[0], 'es', { numeric: true })).map(([c]) => c);
@@ -6188,6 +6242,7 @@ document.addEventListener('click', async e => {
       toast(n ? n + ' datos actualizados. Revisá y guardá.' : 'No había nada para actualizar.'); render(); break;
     }
     case 'ajExcel': excelEgreso(); break;
+    case 'ajEnviar': enviarAjusteSistema(); break;
     case 'ajQLimpiar': S.ui.ajQ = ''; render(); break;
     case 'ajGrpTog': { const L = ajCerrados(), i = L.indexOf(v); if (i >= 0) L.splice(i, 1); else L.push(v); ajCerradosGuardar(L); render(); break; }
     case 'ajGrpTodos': { const porDet = (S.ui.ajAgr || 'det') === 'det', pre = porDet ? 'm:' : 't:', ks = [...new Set(S.ajustes.filter(ajPasaFil).map(a => pre + grupoAj(a)))]; let L = ajCerrados().filter(x => !ks.includes(x)); if (v === 'cerrar') L = L.concat(ks); ajCerradosGuardar(L); render(); break; }
